@@ -2,7 +2,7 @@
 
 export function getPosition({ timeout = 15000 } = {}) {
     // النسخة التجريبية لا تستطيع الوصول إلى الموقع، فتستخدم موقعاً افتراضياً
-    const demo = window.__GEOSAVE_SPA__;
+    const demo = window.__FAZAA_SPA__;
     if (demo) return Promise.resolve(demo.position);
 
     return new Promise((resolve, reject) => {

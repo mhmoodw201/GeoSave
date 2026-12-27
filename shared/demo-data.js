@@ -7,10 +7,10 @@ const DEMO_CENTER = { lat: 24.7116, lng: 46.6746, label: 'الرياض' };
 const DEMO_PASSWORD = 'Demo1234';
 
 const DEMO_USERS = [
-    { key: 'demo', name: 'محمود', email: 'demo@geosave.app' },
-    { key: 'khalid', name: 'خالد العتيبي', email: 'khalid@demo.geosave.app' },
-    { key: 'noura', name: 'نورة القحطاني', email: 'noura@demo.geosave.app' },
-    { key: 'fahad', name: 'فهد الشمري', email: 'fahad@demo.geosave.app' },
+    { key: 'demo', name: 'محمود', email: 'demo@fazaa.test' },
+    { key: 'khalid', name: 'خالد العتيبي', email: 'khalid@demo.fazaa.test' },
+    { key: 'noura', name: 'نورة القحطاني', email: 'noura@demo.fazaa.test' },
+    { key: 'fahad', name: 'فهد الشمري', email: 'fahad@demo.fazaa.test' },
 ];
 
 // أيقونات (مقتبسة من Lucide — رخصة ISC) لرسم صور توضيحية للمنتجات

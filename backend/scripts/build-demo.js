@@ -1,6 +1,6 @@
 // scripts/build-demo.js
-// يبني نسخة تجريبية من GeoSave في ملف HTML واحد (بدون خادم) — للتصفح والعرض فقط.
-// التشغيل:  npm run build:demo   → dist/geosave-demo.html
+// يبني نسخة تجريبية من فزعة في ملف HTML واحد (بدون خادم) — للتصفح والعرض فقط.
+// التشغيل:  npm run build:demo   → dist/fazaa-demo.html
 
 const fs = require('fs');
 const path = require('path');
@@ -8,7 +8,7 @@ const esbuild = require('esbuild');
 
 const root = path.join(__dirname, '..', '..');
 const frontend = path.join(root, 'frontend');
-const outFile = path.join(root, 'dist', 'geosave-demo.html');
+const outFile = path.join(root, 'dist', 'fazaa-demo.html');
 
 const read = (file) => fs.readFileSync(path.join(frontend, file), 'utf8');
 const pick = (html, regex) => {
@@ -40,7 +40,7 @@ async function main() {
         .replace('<svg xmlns="http://www.w3.org/2000/svg">', '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">');
 
     // الخط من Google Fonts (المسموح في النسخة المستضافة) بدل الملفات المحلية
-    const css = read('assets/css/styles.css').replace(/\/\* =+\s*\n\s*الخط:[\s\S]*?(?=\/\* =+\s*\n\s*GeoSave)/, '');
+    const css = read('assets/css/styles.css').replace(/\/\* =+\s*\n\s*الخط:[\s\S]*?(?=\/\* =+\s*\n\s*فزعة)/, '');
 
     const bundle = await esbuild.build({
         entryPoints: [path.join(frontend, 'demo', 'demo-app.js')],
@@ -49,13 +49,13 @@ async function main() {
         target: ['es2020'],
         minify: true,
         write: false,
-        banner: { js: 'window.__GEOSAVE_SPA__={};' },
+        banner: { js: 'window.__FAZAA_SPA__={};' },
         legalComments: 'none',
     });
     const js = bundle.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 
-    const html = `<title>GeoSave</title>
-<meta name="description" content="GeoSave — استأجر ما تحتاجه من جيرانك (نسخة تجريبية)">
+    const html = `<title>فزعة</title>
+<meta name="description" content="فزعة — استأجر ما تحتاجه من جيرانك (نسخة تجريبية)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
@@ -66,7 +66,7 @@ ${sprite}
 ${header}
 <main id="main"></main>
 ${footer}
-<script>window.__GEOSAVE_TEMPLATES__=${JSON.stringify(templates).replace(/</g, '\\u003c')};</script>
+<script>window.__FAZAA_TEMPLATES__=${JSON.stringify(templates).replace(/</g, '\\u003c')};</script>
 <script>${js}</script>
 `;
     fs.mkdirSync(path.dirname(outFile), { recursive: true });

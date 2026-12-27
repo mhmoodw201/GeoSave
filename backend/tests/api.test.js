@@ -25,7 +25,7 @@ const { TERMS_VERSION, FREE_LISTING_LIMIT } = require('../../shared/business');
 const { todayIso, addDays } = require('../../shared/dates');
 
 const app = createApp();
-const HEADERS = { 'X-Requested-With': 'GeoSave' };
+const HEADERS = { 'X-Requested-With': 'Fazaa' };
 
 const alice = { _id: new mongoose.Types.ObjectId(), name: 'Alice', email: 'alice@example.com', role: 'user' };
 const bob = { _id: new mongoose.Types.ObjectId(), name: 'Bob', email: 'bob@example.com', role: 'user' };

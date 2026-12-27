@@ -20,6 +20,8 @@ export function init() {
     const counter = document.getElementById('description-count');
 
     let position = null;
+    let dirty = false;
+    let submitted = false;
     let previewUrl = null;
 
     function renderLocation(kind, text) {
@@ -60,7 +62,8 @@ export function init() {
         }
         showFormError(form, '');
         previewUrl = URL.createObjectURL(file);
-        preview.append(el('img', { src: previewUrl, alt: 'معاينة الصورة' }));
+        preview.append(el('img', { src: previewUrl, alt: 'معاينة الصورة', width: 800, height: 600 }));
+        dirty = true;
         dropzone.classList.add('has-image');
     }
 
@@ -78,6 +81,15 @@ export function init() {
         transfer.items.add(file);
         fileInput.files = transfer.files;
         setImage(file);
+    });
+
+    // تحذير قبل مغادرة الصفحة إذا كان النموذج يحتوي على بيانات لم تُنشر
+    form.addEventListener('input', () => { dirty = true; });
+    window.addEventListener('beforeunload', (event) => {
+        if (dirty && !submitted) {
+            event.preventDefault();
+            event.returnValue = '';
+        }
     });
 
     // نوع العرض: الإعارة المجانية تخفي حقل السعر
@@ -131,6 +143,7 @@ export function init() {
         setBusy(submit, true, 'جارٍ نشر الإعلان…');
         try {
             await api('/products', { method: 'POST', form: data });
+            submitted = true;
             flash('تم نشر إعلانك بنجاح!');
             navigate('/account.html');
         } catch (error) {
@@ -149,7 +162,7 @@ export function init() {
             if (!limit) return;
             box.hidden = false;
             box.replaceChildren(`استخدمت ${items.length} من ${limit} إعلانات في الباقة المجانية. `,
-                el('a', { href: '/services.html', text: 'إعلانات غير محدودة مع GeoSave Plus' }));
+                el('a', { href: '/services.html', text: 'إعلانات غير محدودة مع فزعة Plus' }));
         } catch { /* معلومة إضافية فقط */ }
     }
 
@@ -165,4 +178,4 @@ export function init() {
 }
 
 // في الموقع العادي تعمل الصفحة مباشرة، وفي النسخة التجريبية يستدعيها الموجّه
-if (!window.__GEOSAVE_SPA__) init();
+if (!window.__FAZAA_SPA__) init();

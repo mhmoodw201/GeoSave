@@ -8,7 +8,7 @@ import {
     productImage, formatPrice, formatDistance, formatDate, priceTag, ratingBadge,
     todayIso, addDaysIso, diffDaysIso, daysLabel,
 } from '../ui.js';
-import { navigate } from '../nav.js';
+import { navigate, isSpa } from '../nav.js';
 
 const MAX_LEAD_DAYS = 60;
 
@@ -27,6 +27,31 @@ export function init() {
     const loadMoreBtn = document.getElementById('load-more');
     const resultsMeta = document.getElementById('results-meta');
     const locationStatus = document.getElementById('location-status');
+
+    // حالة البحث في عنوان الصفحة حتى يمكن مشاركة الرابط أو الرجوع إليه
+    const FILTER_KEYS = ['q', 'radius', 'available', 'free'];
+    function restoreFiltersFromUrl() {
+        if (isSpa()) return;
+        const params = new URLSearchParams(window.location.search);
+        const q = params.get('q');
+        if (q) form.elements.namedItem('q').value = q.slice(0, 50);
+        const radius = params.get('radius');
+        const select = form.elements.namedItem('radius');
+        if (radius && Array.from(select.options).some((option) => option.value === radius)) select.value = radius;
+        form.elements.namedItem('available').checked = params.get('available') === 'true';
+        form.elements.namedItem('free').checked = params.get('free') === 'true';
+    }
+    function syncFiltersToUrl(f) {
+        if (isSpa()) return;
+        const params = new URLSearchParams(window.location.search);
+        FILTER_KEYS.forEach((key) => params.delete(key));
+        if (f.q) params.set('q', f.q);
+        if (f.radius !== '5') params.set('radius', f.radius);
+        if (f.available) params.set('available', 'true');
+        if (f.free) params.set('free', 'true');
+        const qs = params.toString();
+        history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`);
+    }
 
     function filters() {
         const data = new FormData(form);
@@ -127,7 +152,7 @@ export function init() {
             summary,
             el('label', { class: 'check' }, accept,
                 el('span', {},
-                    'أقر بأن GeoSave منصة تقنية وسيطة فقط، وغير مسؤولة عن أي ضياع أو تلف أو تعويض، وأن الاتفاق والتسليم والتأمين بيني وبين المالك مباشرة، وأوافق على ',
+                    'أقر بأن فزعة منصة تقنية وسيطة فقط، وغير مسؤولة عن أي ضياع أو تلف أو تعويض، وأن الاتفاق والتسليم والتأمين بيني وبين المالك مباشرة، وأوافق على ',
                     el('a', { href: '/terms.html', target: '_blank', rel: 'noopener', text: 'شروط الاستخدام' }), '.')),
             submit);
 
@@ -297,6 +322,7 @@ export function init() {
 
     function search() {
         state.page = 1;
+        syncFiltersToUrl(filters());
         return load();
     }
 
@@ -311,7 +337,7 @@ export function init() {
         } catch (error) {
             setLocationStatus('error', error.message,
                 el('button', { type: 'button', class: 'link-btn', onclick: locate, text: 'إعادة المحاولة' }));
-            grid.replaceChildren(emptyState('pin', 'نحتاج إلى موقعك', 'يعتمد GeoSave على موقعك لعرض الأغراض المتاحة بالقرب منك. لا نشارك موقعك الدقيق مع أي أحد.'));
+            grid.replaceChildren(emptyState('pin', 'نحتاج إلى موقعك', 'يعتمد فزعة على موقعك لعرض الأغراض المتاحة بالقرب منك. لا نشارك موقعك الدقيق مع أي أحد.'));
         }
     }
 
@@ -330,6 +356,8 @@ export function init() {
         load({ append: true });
     });
 
+    restoreFiltersFromUrl();
+
     (async () => {
         state.user = await initPage();
         const heroCta = document.getElementById('hero-cta');
@@ -339,4 +367,4 @@ export function init() {
 }
 
 // في الموقع العادي تعمل الصفحة مباشرة، وفي النسخة التجريبية يستدعيها الموجّه
-if (!window.__GEOSAVE_SPA__) init();
+if (!window.__FAZAA_SPA__) init();

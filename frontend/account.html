@@ -3,10 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="GeoSave — منصة تأجير محلية تعرض لك المنتجات المتاحة للإيجار بالقرب من موقعك.">
-    <meta name="theme-color" content="#0f766e">
+    <meta name="description" content="فزعة — منصة إعارة وتأجير بين الجيران: استعِر ما تحتاجه من حولك مجاناً أو بسعر يومي.">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#111d1d" media="(prefers-color-scheme: dark)">
     <meta name="referrer" content="strict-origin-when-cross-origin">
-    <title>حسابي — GeoSave</title>
+    <title>حسابي — فزعة</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="preload" href="/assets/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/assets/fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -17,9 +18,9 @@
     <a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
     <header class="site-header">
         <div class="container header-inner">
-            <a class="brand" href="/" aria-label="GeoSave — الصفحة الرئيسية">
+            <a class="brand" href="/" aria-label="فزعة — الصفحة الرئيسية">
                 <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#pin"/></svg></span>
-                <span class="brand-name">Geo<span>Save</span></span>
+                <span class="brand-name" translate="no">فزعة</span>
             </a>
             <button class="icon-btn nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="فتح القائمة">
                 <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#menu"/></svg>
@@ -53,12 +54,15 @@
             </div>
 
             <section id="panel-borrowed" role="tabpanel" aria-labelledby="tab-borrowed" tabindex="0">
+                <h2 class="sr-only">استعاراتي</h2>
                 <div id="borrowed-list" class="list"></div>
             </section>
             <section id="panel-products" role="tabpanel" aria-labelledby="tab-products" tabindex="0" hidden>
+                <h2 class="sr-only">إعلاناتي</h2>
                 <div id="product-list" class="list"></div>
             </section>
             <section id="panel-orders" role="tabpanel" aria-labelledby="tab-orders" tabindex="0" hidden>
+                <h2 class="sr-only">مشترياتي</h2>
                 <div id="order-list" class="list"></div>
             </section>
         </div>
@@ -69,7 +73,7 @@
             <div class="footer-brand">
                 <a class="brand brand-sm" href="/">
                     <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#pin"/></svg></span>
-                    <span class="brand-name">Geo<span>Save</span></span>
+                    <span class="brand-name" translate="no">فزعة</span>
                 </a>
                 <p class="muted">استعِر أو استأجر ما تحتاجه من جيرانك، ووفّر أكثر.</p>
             </div>
@@ -78,8 +82,8 @@
                 <a href="/terms.html">شروط الاستخدام</a>
                 <a href="/privacy.html">سياسة الخصوصية</a>
             </nav>
-            <p class="muted small footer-note">GeoSave منصة تقنية وسيطة وليست طرفاً في أي اتفاق بين المستخدمين، ولا تتحمل مسؤولية أي ضياع أو تلف أو تعويض.</p>
-            <p class="muted small">&copy; <span data-year>2026</span> GeoSave. جميع الحقوق محفوظة.</p>
+            <p class="muted small footer-note">فزعة منصة تقنية وسيطة وليست طرفاً في أي اتفاق بين المستخدمين، ولا تتحمل مسؤولية أي ضياع أو تلف أو تعويض.</p>
+            <p class="muted small">&copy; <span data-year>2026</span> فزعة. جميع الحقوق محفوظة.</p>
         </div>
     </footer>
 </body>

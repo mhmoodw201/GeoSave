@@ -3,10 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="GeoSave — منصة تأجير محلية تعرض لك المنتجات المتاحة للإيجار بالقرب من موقعك.">
-    <meta name="theme-color" content="#0f766e">
+    <meta name="description" content="فزعة — منصة إعارة وتأجير بين الجيران: استعِر ما تحتاجه من حولك مجاناً أو بسعر يومي.">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#111d1d" media="(prefers-color-scheme: dark)">
     <meta name="referrer" content="strict-origin-when-cross-origin">
-    <title>أضف إعلاناً — GeoSave</title>
+    <title>أضف إعلاناً — فزعة</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="preload" href="/assets/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/assets/fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -17,9 +18,9 @@
     <a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
     <header class="site-header">
         <div class="container header-inner">
-            <a class="brand" href="/" aria-label="GeoSave — الصفحة الرئيسية">
+            <a class="brand" href="/" aria-label="فزعة — الصفحة الرئيسية">
                 <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#pin"/></svg></span>
-                <span class="brand-name">Geo<span>Save</span></span>
+                <span class="brand-name" translate="no">فزعة</span>
             </a>
             <button class="icon-btn nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="فتح القائمة">
                 <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#menu"/></svg>
@@ -50,11 +51,11 @@
                 </div>
                 <div class="field">
                     <label for="name">اسم المنتج</label>
-                    <input type="text" id="name" name="name" required minlength="2" maxlength="80" placeholder="مثال: خيمة رحلات لـ 4 أشخاص">
+                    <input type="text" id="name" name="name" required minlength="2" maxlength="80" autocomplete="off" placeholder="مثال: خيمة رحلات لـ 4 أشخاص…">
                 </div>
                 <div class="field">
                     <label for="description">الوصف</label>
-                    <textarea id="description" name="description" required minlength="5" maxlength="1000" rows="4" placeholder="اذكر الحالة، المواصفات، وأي شروط للاستخدام…"></textarea>
+                    <textarea id="description" name="description" autocomplete="off" required minlength="5" maxlength="1000" rows="4" placeholder="اذكر الحالة، المواصفات، وأي شروط للاستخدام…"></textarea>
                     <span id="description-count" class="hint counter">0 / 1000</span>
                 </div>
                 <fieldset class="field">
@@ -83,7 +84,7 @@
                         <label for="price">السعر اليومي (ر.س)</label>
                         <div class="input-wrap">
                             <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#cash"/></svg>
-                            <input type="number" id="price" name="price" min="1" max="100000" step="0.5" inputmode="decimal" dir="ltr">
+                            <input type="number" id="price" name="price" autocomplete="off" min="1" max="100000" step="0.5" inputmode="decimal" dir="ltr">
                         </div>
                     </div>
                     <div class="field">
@@ -102,7 +103,7 @@
                         <label for="deposit">مبلغ تأمين مسترد (اختياري)</label>
                         <div class="input-wrap">
                             <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#shield"/></svg>
-                            <input type="number" id="deposit" name="deposit" min="0" max="100000" step="1" inputmode="numeric" dir="ltr" placeholder="0">
+                            <input type="number" id="deposit" name="deposit" autocomplete="off" min="0" max="100000" step="1" inputmode="numeric" dir="ltr" placeholder="0">
                         </div>
                         <p class="hint">يُتفق عليه ويُسلَّم بينك وبين المستعير مباشرة. المنصة لا تستلمه.</p>
                     </div>
@@ -121,7 +122,7 @@
                 </div>
                 <label class="check">
                     <input type="checkbox" id="accept-terms" name="acceptTerms" required>
-                    <span>أقر بأنني مالك هذا الغرض أو مخوّل بإعارته، وأنه نظامي وبحالة سليمة، وأن الاتفاق والتسليم والتأمين بيني وبين المستعير مباشرة، وأن GeoSave غير مسؤولة عن أي ضياع أو تلف أو تعويض، وأوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</span>
+                    <span>أقر بأنني مالك هذا الغرض أو مخوّل بإعارته، وأنه نظامي وبحالة سليمة، وأن الاتفاق والتسليم والتأمين بيني وبين المستعير مباشرة، وأن فزعة غير مسؤولة عن أي ضياع أو تلف أو تعويض، وأوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>.</span>
                 </label>
                 <button type="submit" class="btn btn-primary btn-block btn-lg"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#plus"/></svg> نشر الإعلان</button>
             </form>
@@ -133,7 +134,7 @@
             <div class="footer-brand">
                 <a class="brand brand-sm" href="/">
                     <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#pin"/></svg></span>
-                    <span class="brand-name">Geo<span>Save</span></span>
+                    <span class="brand-name" translate="no">فزعة</span>
                 </a>
                 <p class="muted">استعِر أو استأجر ما تحتاجه من جيرانك، ووفّر أكثر.</p>
             </div>
@@ -142,8 +143,8 @@
                 <a href="/terms.html">شروط الاستخدام</a>
                 <a href="/privacy.html">سياسة الخصوصية</a>
             </nav>
-            <p class="muted small footer-note">GeoSave منصة تقنية وسيطة وليست طرفاً في أي اتفاق بين المستخدمين، ولا تتحمل مسؤولية أي ضياع أو تلف أو تعويض.</p>
-            <p class="muted small">&copy; <span data-year>2026</span> GeoSave. جميع الحقوق محفوظة.</p>
+            <p class="muted small footer-note">فزعة منصة تقنية وسيطة وليست طرفاً في أي اتفاق بين المستخدمين، ولا تتحمل مسؤولية أي ضياع أو تلف أو تعويض.</p>
+            <p class="muted small">&copy; <span data-year>2026</span> فزعة. جميع الحقوق محفوظة.</p>
         </div>
     </footer>
 </body>

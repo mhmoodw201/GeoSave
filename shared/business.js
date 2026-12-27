@@ -32,7 +32,7 @@ const SERVICES = {
         kind: 'plus',
         days: 30,
         price: 19,
-        title: 'اشتراك GeoSave Plus (شهري)',
+        title: 'اشتراك فزعة Plus (شهري)',
         description: `إعلانات غير محدودة بدل ${FREE_LISTING_LIMIT} إعلانات، وشارة Plus بجانب اسمك.`,
     },
 };

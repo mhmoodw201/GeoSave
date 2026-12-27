@@ -51,7 +51,7 @@ router.post('/', writeLimiter, asyncHandler(async (req, res) => {
     const product = await Product.findOneAndUpdate(
         { _id: productId, status: 'available', owner: { $ne: req.user.id } },
         { $set: { status: 'booked' } },
-        { new: true }
+        { returnDocument: 'after' }
     ).lean();
     if (!product) throw new HttpError(409, 'هذا المنتج محجوز حالياً.');
 
@@ -139,7 +139,7 @@ router.post('/:id/return', asyncHandler(async (req, res) => {
     const updated = await Booking.findOneAndUpdate(
         { _id: booking._id, status: 'active' },
         { $set: { status: 'returned', returnedAt: new Date() } },
-        { new: true }
+        { returnDocument: 'after' }
     ).lean();
     if (!updated) throw new HttpError(409, 'تم إنهاء هذا الحجز مسبقاً.');
     await Product.updateOne({ _id: booking.productId }, { $set: { status: 'available' } });

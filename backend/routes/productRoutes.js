@@ -186,7 +186,7 @@ router.post('/', authenticate, writeLimiter, upload.single('image'), asyncHandle
     if (req.user.plan !== 'plus') {
         const count = await Product.countDocuments({ owner: req.user.id });
         if (count >= FREE_LISTING_LIMIT) {
-            throw new HttpError(403, `وصلت للحد الأقصى في الباقة المجانية (${FREE_LISTING_LIMIT} إعلانات). اشترك في GeoSave Plus لإعلانات غير محدودة.`);
+            throw new HttpError(403, `وصلت للحد الأقصى في الباقة المجانية (${FREE_LISTING_LIMIT} إعلانات). اشترك في فزعة Plus لإعلانات غير محدودة.`);
         }
     }
 

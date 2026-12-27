@@ -1,5 +1,5 @@
 // demo/demo-backend.js
-// خادم تجريبي يعمل داخل المتصفح بنفس واجهة GeoSave البرمجية وقواعدها.
+// خادم تجريبي يعمل داخل المتصفح بنفس واجهة فزعة البرمجية وقواعدها.
 // يُستخدم فقط في النسخة التجريبية أحادية الصفحة؛ البيانات تبقى في متصفح الزائر، والدفع محاكاة.
 
 import demoData from '../../shared/demo-data.js';
@@ -17,7 +17,7 @@ const {
     todayIso, parseIsoDate, addDays, diffDays,
 } = dates;
 
-const STORAGE_KEY = 'geosave-demo-v3';
+const STORAGE_KEY = 'fazaa-demo-v1';
 const PAGE_SIZE = 24;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -392,7 +392,7 @@ const routes = [
         if (!file) throw new DemoError(400, 'صورة المنتج مطلوبة.');
         if (get('acceptTerms') !== 'true') throw new DemoError(400, 'يجب الإقرار بمسؤوليتك عن الغرض وبأن المنصة غير مسؤولة عن الضياع أو التلف.');
         if (!isPlusActive(user) && store.products.filter((p) => p.owner === user.id).length >= FREE_LISTING_LIMIT) {
-            throw new DemoError(403, `وصلت للحد الأقصى في الباقة المجانية (${FREE_LISTING_LIMIT} إعلانات). اشترك في GeoSave Plus لإعلانات غير محدودة.`);
+            throw new DemoError(403, `وصلت للحد الأقصى في الباقة المجانية (${FREE_LISTING_LIMIT} إعلانات). اشترك في فزعة Plus لإعلانات غير محدودة.`);
         }
         product.image = await processImage(file);
         store.products.push(product);

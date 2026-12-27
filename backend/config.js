@@ -86,7 +86,7 @@ const config = Object.freeze({
     maxUploadBytes: (Number.parseFloat(process.env.MAX_UPLOAD_MB) || 5) * 1024 * 1024,
     uploadDir: path.join(__dirname, 'uploads'),
     frontendDir: path.join(__dirname, '..', 'frontend'),
-    authCookieName: 'geosave_token',
+    authCookieName: 'fazaa_token',
     defaultRadiusKm: 5,
     maxRadiusKm: 50,
     payments: Object.freeze(resolvePayments()),

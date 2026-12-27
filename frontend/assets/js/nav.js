@@ -1,8 +1,8 @@
 // nav.js — التنقل بين الصفحات
 // في الموقع العادي: تنقل طبيعي بين ملفات HTML.
-// في النسخة التجريبية (صفحة واحدة) يتولى الموجّه window.__GEOSAVE_SPA__ التنقل داخل الصفحة.
+// في النسخة التجريبية (صفحة واحدة) يتولى الموجّه window.__FAZAA_SPA__ التنقل داخل الصفحة.
 
-const spa = () => window.__GEOSAVE_SPA__;
+const spa = () => window.__FAZAA_SPA__;
 
 export const isSpa = () => Boolean(spa());
 

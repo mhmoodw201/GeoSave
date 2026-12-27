@@ -1,4 +1,4 @@
-// api.js — عميل موحد للتعامل مع واجهة GeoSave البرمجية
+// api.js — عميل موحد للتعامل مع واجهة فزعة البرمجية
 
 export class ApiError extends Error {
     constructor(message, status) {
@@ -14,14 +14,14 @@ export class ApiError extends Error {
  */
 export async function api(path, { method = 'GET', body, form, query } = {}) {
     // النسخة التجريبية على المتصفح: الطلبات تُخدم محلياً بدون خادم
-    const demoBackend = window.__GEOSAVE_SPA__?.api;
+    const demoBackend = window.__FAZAA_SPA__?.api;
     if (demoBackend) {
         const result = await demoBackend(path, { method, body, form, query });
         if (result.status >= 400) throw new ApiError(result.data.error || 'حدث خطأ غير متوقع.', result.status);
         return result.data;
     }
 
-    const headers = { 'X-Requested-With': 'GeoSave', Accept: 'application/json' };
+    const headers = { 'X-Requested-With': 'Fazaa', Accept: 'application/json' };
     let payload;
     if (form) {
         payload = form;
