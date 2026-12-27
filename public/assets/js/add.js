@@ -1,5 +1,5 @@
 // إضافة إعلان.
-import { CATEGORIES, KINDS, LIMITS } from './shared/data.js';
+import { CATEGORIES, CITY_KINDS, LIMITS } from './shared/data.js';
 import { normalizePhone, latinDigits } from './shared/text.js';
 import { $, api, el, toast, copy, store, fillSelect, countryCity, position, nearestCity, myPosts } from './ui.js';
 
@@ -11,8 +11,10 @@ let picture = '';
 let turnstileToken = '';
 let widget;
 
-$('kind-options').replaceChildren(...Object.entries(KINDS).map(([value, label]) => el('label', { class: 'choice' },
-    el('input', { type: 'radio', name: 'kind', value, checked: value === 'lend' }), el('span', {}, label))));
+const wanted = new URLSearchParams(location.search).get('type');
+const initial = Object.prototype.hasOwnProperty.call(CITY_KINDS, wanted || '') ? wanted : 'request';
+$('kind-options').replaceChildren(...Object.entries(CITY_KINDS).map(([value, label]) => el('label', { class: 'choice' },
+    el('input', { type: 'radio', name: 'kind', value, checked: value === initial }), el('span', {}, label))));
 fillSelect($('category'), [['', 'اختر…'], ...Object.entries(CATEGORIES)]);
 
 const sync = () => {
@@ -133,7 +135,7 @@ form.addEventListener('submit', async (event) => {
     } catch (error) {
         showError(error.message);
         submit.disabled = false;
-        submit.textContent = 'نشر الإعلان';
+        submit.textContent = 'نشر';
         if (widget !== undefined) window.turnstile.reset(widget);
     }
 });

@@ -28,7 +28,7 @@ function row(item) {
     return el('article', { class: 'panel' },
         el('h2', {}, item.title),
         el('p', {}, item.description),
-        el('p', { class: 'muted small' }, `${item.contact_name} · +${item.phone} · ${item.city}`),
+        el('p', { class: 'muted small' }, [item.contact_name, `+${item.phone}`, item.city].filter(Boolean).join(' · ')),
         el('p', { class: 'small' }, `البلاغات ${item.reports}${item.hidden ? ' (مخفي)' : ''}: ${item.reasons || ''}`),
         el('div', { class: 'row-actions' },
             action('حذف', 'danger', `/admin/posts/${item.id}`, 'DELETE', 'تحذف الإعلان نهائياً؟'),

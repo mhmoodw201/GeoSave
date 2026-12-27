@@ -29,7 +29,21 @@
     <main id="main" class="wrap">
         <section class="intro">
             <h1>فزعتك قريبة منك</h1>
-            <p>استعِر، أعِر، أجِّر أو اطلب مساعدة من الناس حولك في مدينتك. مجاناً وبدون تسجيل.</p>
+            <p>ساعد جيرانك واطلب فزعتهم. مجاناً وبدون تسجيل.</p>
+        </section>
+        <nav class="sections" aria-label="أقسام فزعة">
+            <a href="#city" id="tab-city"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#home"/></svg><strong>فزعة المدينة</strong><span>استعِر وأعِر بين الجيران</span></a>
+            <a href="#road" id="tab-road"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#locate"/></svg><strong>فزعة طريق</strong><span>تعطلت؟ شارك موقعك</span></a>
+        </nav>
+        <div id="mine-active" class="banner" hidden></div>
+        <section id="road-actions" class="actions" hidden>
+            <a class="btn danger" href="/road"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#alert"/></svg>أحتاج فزعة الآن</a>
+            <button type="button" class="btn" id="share-location"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#pin"/></svg>أرسل موقعي بواتساب</button>
+            <p class="muted small" id="emergency"></p>
+        </section>
+        <section id="city-actions" class="actions">
+            <a class="btn primary" href="/add?type=request"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#search"/></svg>أحتاج غرض</a>
+            <a class="btn" href="/add?type=lend"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#gift"/></svg>عندي غرض أعيره</a>
         </section>
         <section class="panel" aria-label="البحث">
             <div class="where">
@@ -46,7 +60,7 @@
             </form>
             <div id="kinds" class="chips" role="group" aria-label="نوع الإعلان"></div>
         </section>
-        <h2 class="sr-only">الإعلانات القريبة</h2>
+        <h2 class="sr-only">القريب منك</h2>
         <p id="count" class="muted" aria-live="polite"></p>
         <div id="grid" class="grid"></div>
         <div class="center"><button type="button" class="btn" id="more" hidden>عرض المزيد</button></div>

@@ -146,3 +146,18 @@ textarea { resize: vertical; }
     .or { display: none; }
     .where .radius { flex-basis: 100%; }
 }
+
+.sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.sections a { display: grid; justify-items: center; gap: 2px; padding: 16px 10px; border: 2px solid var(--line); border-radius: 18px; background: var(--card); color: var(--text); text-decoration: none; text-align: center; }
+.sections a .icon { width: 30px; height: 30px; color: var(--brand); }
+.sections a strong { font-size: 1.15rem; }
+.sections a span { color: var(--muted); font-size: 0.86rem; }
+.sections a[aria-current="true"] { border-color: var(--brand); background: var(--soft); }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 16px; }
+.actions .btn { flex: 1 1 200px; max-width: 320px; }
+.actions p { flex-basis: 100%; text-align: center; }
+.btn.danger[href], .form .btn.danger { background: #c62828; border-color: #c62828; color: #fff; }
+.banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--brand); background: var(--soft); font-weight: 600; }
+.notice { padding: 12px 14px; border-radius: 12px; background: var(--danger-soft); color: var(--danger); font-weight: 600; }
+.thumb.road { background: var(--danger-soft); color: var(--danger); }
+.badge.road { background: var(--danger-soft); color: var(--danger); }

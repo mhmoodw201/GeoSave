@@ -168,11 +168,60 @@ test('limits posting and phone reveals per visitor', async () => {
 });
 
 test('pages are served with security headers', async () => {
-    for (const page of ['/', '/add', '/my', '/terms', '/privacy', '/admin']) {
+    for (const page of ['/', '/add', '/road', '/my', '/terms', '/privacy', '/admin']) {
         const response = await fetch(BASE + page);
         assert.equal(response.status, 200, page);
         assert.match(response.headers.get('content-security-policy'), /script-src 'self'/);
     }
     assert.equal((await fetch(`${BASE}/nope`)).status, 404);
     assert.equal((await call('/nope')).status, 404);
+});
+
+const road = (extra = {}) => ({
+    kind: 'road', category: 'tire', country: 'SA', city: '', lat: 25.123456, lng: 45.654321, precise: true,
+    name: 'سالم', phone: '0512345678', whatsapp: true, call: true, acceptTerms: true, ...extra,
+});
+
+test('road help: exact location only with contact, separate from the city section, expires in hours', async () => {
+    const made = await call('/posts', { method: 'POST', body: road({ title: 'ignored', image: JPEG }) });
+    assert.equal(made.status, 201, JSON.stringify(made.data));
+    assert.ok(made.data.expiresAt - Date.now() <= 6 * 3_600_000);
+
+    const near = await call('/posts?section=road&lat=25.2&lng=45.65&radius=100');
+    const item = near.data.items.find((p) => p.id === made.data.id);
+    assert.equal(item.title, 'بنشر أو كفر');
+    assert.equal(item.image, null);
+    assert.equal(item.lat, undefined);
+    const city = await call('/posts?section=city&lat=25.123&lng=45.654&radius=50');
+    assert.ok(!city.data.items.some((p) => p.id === made.data.id));
+
+    const contact = await call(`/posts/${made.data.id}/contact`, { method: 'POST' });
+    assert.equal(contact.data.lat, 25.12346);
+    assert.equal(contact.data.lng, 45.65432);
+
+    const owner = await call(`/posts/${made.data.id}`, { headers: { 'X-Manage-Token': made.data.token } });
+    assert.equal(owner.data.item.contacts, 1);
+
+    assert.equal((await call('/posts', { method: 'POST', body: road({ precise: false }) })).status, 400);
+    assert.equal((await call('/posts', { method: 'POST', body: road({ category: 'tools' }) })).status, 400);
+});
+
+test('city contact never includes the location', async () => {
+    const { data } = await create({ title: 'مقص حديقة' });
+    const contact = await call(`/posts/${data.id}/contact`, { method: 'POST' });
+    assert.equal(contact.data.lat, undefined);
+});
+
+test('the owner can pause and resume a post', async () => {
+    const { data } = await create({ title: 'دراجة أطفال' });
+    const url = `/posts/${data.id}`;
+    const owner = { 'X-Manage-Token': data.token };
+    assert.equal((await call(`${url}/pause`, { method: 'POST', body: { paused: true } })).status, 403);
+    assert.equal((await call(`${url}/pause`, { method: 'POST', body: { paused: true }, headers: owner })).status, 200);
+    assert.equal((await call(url)).status, 404);
+    assert.equal((await call(`${url}/contact`, { method: 'POST' })).status, 404);
+    assert.ok(!(await searchAt()).data.items.some((p) => p.id === data.id));
+    assert.equal((await call(url, { headers: owner })).data.item.paused, true);
+    assert.equal((await call(`${url}/pause`, { method: 'POST', body: { paused: false }, headers: owner })).status, 200);
+    assert.equal((await call(url)).status, 200);
 });

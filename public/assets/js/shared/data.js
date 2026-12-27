@@ -30,12 +30,29 @@ export const COUNTRIES = RAW.map(([code, name, dial, currency, cities]) => ({
     code, name, dial, currency, cities: cities.map(([city, lat, lng]) => ({ name: city, lat, lng })),
 }));
 
-export const KINDS = {
+// أنواع قسم المدينة
+export const CITY_KINDS = {
+    request: 'أحتاج',
     lend: 'إعارة مجانية',
     rent: 'للإيجار',
     service: 'خدمة ومساعدة',
-    request: 'أحتاج مساعدة',
 };
+export const KINDS = { ...CITY_KINDS, road: 'فزعة طريق' };
+
+// أعطال قسم الطريق
+export const ROAD_PROBLEMS = {
+    fuel: 'خلص البنزين',
+    tire: 'بنشر أو كفر',
+    battery: 'البطارية فاضية',
+    stuck: 'تغريز أو سحب',
+    breakdown: 'السيارة متعطلة',
+    other: 'مساعدة أخرى',
+};
+export const ROAD_HOURS = 6;
+export const ROAD_RADII = [5, 10, 25, 50, 100];
+
+// أرقام الطوارئ؛ 112 يعمل من الجوال في أغلب الشبكات للدول غير المذكورة
+export const EMERGENCY = { SA: '911', AE: '999', KW: '112', QA: '999', BH: '999', OM: '9999', JO: '911', EG: '122' };
 
 export const CATEGORIES = {
     tools: 'أدوات وعِدد',

@@ -3,10 +3,11 @@
 import { HttpError, SECURITY_HEADERS, json, readJson } from '../../lib/http.js';
 import { ensureSchema, sha256, visitorId, rateLimit, cleanup } from '../../lib/db.js';
 import { parsePost, number } from '../../lib/validate.js';
-import { KINDS, CATEGORIES, EXPIRY_DAYS } from '../../public/assets/js/shared/data.js';
+import { CITY_KINDS, CATEGORIES, ROAD_PROBLEMS, ROAD_HOURS, EXPIRY_DAYS } from '../../public/assets/js/shared/data.js';
 import { searchable } from '../../public/assets/js/shared/text.js';
 
 const DAY = 86_400_000;
+const lifetime = (kind) => (kind === 'road' ? ROAD_HOURS * 3_600_000 : EXPIRY_DAYS * DAY);
 const PAGE = 24;
 const HIDE_AFTER_REPORTS = 5;
 const COLUMNS = 'id, kind, category, title, description, price, country, city, area, precise, contact_name, created_at, expires_at, image IS NOT NULL AS has_image';
@@ -38,8 +39,9 @@ function kilometers(lat1, lng1, lat2, lng2) {
     return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/** الإعلان الظاهر للعامة: غير مخفي ولا موقوف ولا منتهٍ */
 async function findPost(db, id, columns = COLUMNS) {
-    const row = await db.prepare(`SELECT ${columns} FROM posts WHERE id = ? AND hidden = 0 AND expires_at > ?`).bind(id, Date.now()).first();
+    const row = await db.prepare(`SELECT ${columns} FROM posts WHERE id = ? AND hidden = 0 AND paused = 0 AND expires_at > ?`).bind(id, Date.now()).first();
     if (!row) throw new HttpError(404, 'الإعلان غير موجود أو انتهت مدته.');
     return row;
 }
@@ -73,7 +75,8 @@ async function search(db, url) {
     const q = url.searchParams;
     const lat = number(q.get('lat'), 'lat', -90, 90);
     const lng = number(q.get('lng'), 'lng', -180, 180);
-    const radius = number(q.get('radius') || '5', 'radius', 1, 50);
+    const road = q.get('section') === 'road';
+    const radius = number(q.get('radius') || (road ? '25' : '5'), 'radius', 1, road ? 100 : 50);
     const page = Math.floor(number(q.get('page') || '1', 'page', 1, 100));
 
     const dLat = radius / 111.32;
@@ -82,10 +85,10 @@ async function search(db, url) {
     // الإعلان الذي لم يحدد صاحبه موقعه يظهر لكل من يبحث في مدينته مهما كانت المسافة
     const country = (q.get('country') || '').slice(0, 2);
     const city = (q.get('city') || '').slice(0, 60);
-    const where = ['hidden = 0', 'expires_at > ?', '((lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?) OR (precise = 0 AND country = ? AND city = ?))'];
+    const where = [road ? "kind = 'road'" : "kind <> 'road'", 'hidden = 0', 'paused = 0', 'expires_at > ?', '((lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?) OR (precise = 0 AND country = ? AND city = ?))'];
     const params = [Date.now(), lat - dLat, lat + dLat, lng - dLng, lng + dLng, country, city];
 
-    for (const [name, allowed] of [['kind', KINDS], ['category', CATEGORIES]]) {
+    for (const [name, allowed] of [['kind', road ? {} : CITY_KINDS], ['category', road ? ROAD_PROBLEMS : CATEGORIES]]) {
         const value = q.get(name);
         if (!value) continue;
         if (!Object.prototype.hasOwnProperty.call(allowed, value)) throw new HttpError(400, 'خيار تصفية غير معروف.');
@@ -134,11 +137,11 @@ async function create(db, env, request, context) {
         id, post.kind, post.category, post.title, post.description, searchable(`${post.title} ${post.description} ${post.area} ${post.city}`),
         post.price, post.country, post.city, post.area, post.lat, post.lng, Number(post.precise),
         post.contactName, post.phone, Number(post.whatsapp), Number(post.call), post.bytes, post.type,
-        await sha256(token), now, now + EXPIRY_DAYS * DAY
+        await sha256(token), now, now + lifetime(post.kind)
     ).run();
 
     context.waitUntil(cleanup(db));
-    return json({ id, token, expiresAt: now + EXPIRY_DAYS * DAY }, 201);
+    return json({ id, token, expiresAt: now + lifetime(post.kind) }, 201);
 }
 
 async function route(context) {
@@ -163,12 +166,28 @@ async function route(context) {
     if (path === '/posts' && method === 'GET') return search(db, url);
     if (path === '/posts' && method === 'POST') return create(db, env, request, context);
 
-    const match = path.match(/^\/posts\/([0-9a-f-]{36})(?:\/(image|contact|report|renew))?$/);
+    const match = path.match(/^\/posts\/([0-9a-f-]{36})(?:\/(image|contact|report|renew|pause))?$/);
     if (match) {
         const [, id, action] = match;
-        if (!action && method === 'GET') return json({ item: publicPost(await findPost(db, id)) });
+        if (!action && method === 'GET') {
+            // صاحب الإعلان يراه حتى لو أوقفه، مع عدد من طلبوا التواصل
+            if (request.headers.get('X-Manage-Token')) {
+                await rateLimit(db, `manage:${await visitorId(db, env, request)}`, 300, 3600);
+                await requireOwner(db, request, id);
+                const row = await db.prepare(`SELECT ${COLUMNS}, paused, contacts, hidden FROM posts WHERE id = ?`).bind(id).first();
+                return json({ item: { ...publicPost(row), paused: Boolean(row.paused), hidden: Boolean(row.hidden), expired: row.expires_at <= Date.now(), contacts: row.contacts } });
+            }
+            return json({ item: publicPost(await findPost(db, id)) });
+        }
+        if (action === 'pause' && method === 'POST') {
+            await rateLimit(db, `manage:${await visitorId(db, env, request)}`, 300, 3600);
+            await requireOwner(db, request, id);
+            const paused = (await readJson(request, 256)).paused === true;
+            await db.prepare('UPDATE posts SET paused = ? WHERE id = ?').bind(Number(paused), id).run();
+            return json({ paused });
+        }
         if (!action && method === 'DELETE') {
-            await rateLimit(db, `manage:${await visitorId(db, env, request)}`, 60, 3600);
+            await rateLimit(db, `manage:${await visitorId(db, env, request)}`, 300, 3600);
             await requireOwner(db, request, id);
             await db.batch([
                 db.prepare('DELETE FROM posts WHERE id = ?').bind(id),
@@ -177,9 +196,10 @@ async function route(context) {
             return json({ ok: true });
         }
         if (action === 'renew' && method === 'POST') {
-            await rateLimit(db, `manage:${await visitorId(db, env, request)}`, 60, 3600);
+            await rateLimit(db, `manage:${await visitorId(db, env, request)}`, 300, 3600);
             await requireOwner(db, request, id);
-            const expiresAt = Date.now() + EXPIRY_DAYS * DAY;
+            const { kind } = await db.prepare('SELECT kind FROM posts WHERE id = ?').bind(id).first();
+            const expiresAt = Date.now() + lifetime(kind);
             await db.prepare('UPDATE posts SET expires_at = ? WHERE id = ?').bind(expiresAt, id).run();
             return json({ expiresAt });
         }
@@ -193,8 +213,13 @@ async function route(context) {
         // الرقم لا يظهر في القوائم؛ يُطلب عند الضغط وبحد أقصى لمنع سحب الأرقام آلياً
         if (action === 'contact' && method === 'POST') {
             await rateLimit(db, `contact:${await visitorId(db, env, request)}`, 40, 3600);
-            const row = await findPost(db, id, 'contact_name, phone, whatsapp, phone_call');
-            return json({ name: row.contact_name, phone: row.phone, whatsapp: Boolean(row.whatsapp), call: Boolean(row.phone_call) });
+            const row = await findPost(db, id, 'kind, contact_name, phone, whatsapp, phone_call, lat, lng');
+            await db.prepare('UPDATE posts SET contacts = contacts + 1 WHERE id = ?').bind(id).run();
+            return json({
+                name: row.contact_name, phone: row.phone, whatsapp: Boolean(row.whatsapp), call: Boolean(row.phone_call),
+                // الموقع الدقيق لطلبات الطريق فقط
+                ...(row.kind === 'road' ? { lat: row.lat, lng: row.lng } : {}),
+            });
         }
         if (action === 'report' && method === 'POST') {
             const body = await readJson(request, 2048);

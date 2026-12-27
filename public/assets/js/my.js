@@ -2,7 +2,7 @@
 import { $, api, el, toast, confirmAction, myPosts, priceText, kindBadge, placeText } from './ui.js';
 
 const list = $('list');
-const date = new Intl.DateTimeFormat('ar-u-nu-latn-ca-gregory', { dateStyle: 'medium' });
+const date = new Intl.DateTimeFormat('ar-u-nu-latn-ca-gregory', { dateStyle: 'medium', timeStyle: 'short' });
 
 function importFromLink() {
     const match = location.hash.match(/^#manage=([0-9a-f-]{36})\.([0-9a-f]{64})$/);
@@ -17,14 +17,16 @@ async function row(entry) {
     let item = null;
     let problem = '';
     try {
-        item = (await api(`/posts/${entry.id}`)).item;
+        item = (await api(`/posts/${entry.id}`, { headers })).item;
     } catch (error) {
-        problem = error.status === 404 ? 'الإعلان محذوف أو منتهٍ أو مخفي بسبب البلاغات.' : error.message;
+        problem = error.status === 404 ? 'الإعلان محذوف أو انتهت مدته.' : error.message;
     }
+    const road = item?.kind === 'road';
+    const statusText = () => (item.hidden ? 'مخفي بسبب البلاغات' : item.expired ? 'انتهت مدته' : item.paused ? 'موقوف' : 'ظاهر للناس');
     const node = el('article', { class: 'panel' });
-    const remove = el('button', { type: 'button', class: 'btn danger small' }, 'حذف');
+    const remove = el('button', { type: 'button', class: 'btn danger small' }, road ? 'تمت الفزعة' : 'حذف');
     remove.addEventListener('click', async () => {
-        if (!(await confirmAction('تحذف الإعلان نهائياً؟', 'حذف'))) return;
+        if (!(await confirmAction(road ? 'توقف الطلب ويُحذف موقعك؟' : 'تحذف الإعلان نهائياً؟', road ? 'أوقف الطلب' : 'حذف'))) return;
         remove.disabled = true;
         try {
             await api(`/posts/${entry.id}`, { method: 'DELETE', headers }).catch((error) => { if (error.status !== 404) throw error; });
@@ -38,12 +40,28 @@ async function row(entry) {
         }
     });
     const expires = el('p', { class: 'muted small' }, item ? `ينتهي في ${date.format(item.expiresAt)}` : '');
-    const renew = el('button', { type: 'button', class: 'btn small' }, 'تمديد 60 يوماً');
+    const state = el('p', { class: 'small' }, item ? `${statusText()} · طُلب التواصل ${item.contacts} مرة` : '');
+    const pause = el('button', { type: 'button', class: 'btn primary small' }, item?.paused ? 'شغّل الطلب' : 'أوقف الطلب');
+    pause.addEventListener('click', async () => {
+        pause.disabled = true;
+        try {
+            item.paused = (await api(`/posts/${entry.id}/pause`, { method: 'POST', body: { paused: !item.paused }, headers })).paused;
+            pause.textContent = item.paused ? 'شغّل الطلب' : 'أوقف الطلب';
+            state.textContent = `${statusText()} · طُلب التواصل ${item.contacts} مرة`;
+            toast(item.paused ? 'توقف الطلب' : 'رجع الطلب للظهور');
+        } catch (error) {
+            toast(error.message);
+        }
+        pause.disabled = false;
+    });
+    const renew = el('button', { type: 'button', class: 'btn small' }, road ? 'تمديد 6 ساعات' : 'تمديد 60 يوماً');
     renew.addEventListener('click', async () => {
         renew.disabled = true;
         try {
             const { expiresAt } = await api(`/posts/${entry.id}/renew`, { method: 'POST', headers });
             expires.textContent = `ينتهي في ${date.format(expiresAt)}`;
+            item.expired = false;
+            state.textContent = `${statusText()} · طُلب التواصل ${item.contacts} مرة`;
             toast('تم التمديد');
         } catch (error) {
             toast(error.message);
@@ -53,9 +71,10 @@ async function row(entry) {
     node.append(...[
         item ? kindBadge(item.kind) : null,
         el('h2', {}, item ? item.title : 'إعلان غير متاح'),
-        el('p', { class: 'muted' }, item ? `${priceText(item)} · ${placeText(item)}` : problem),
+        el('p', { class: 'muted' }, item ? [priceText(item), placeText(item)].filter(Boolean).join(' · ') : problem),
+        item ? state : null,
         expires,
-        el('div', { class: 'row-actions' }, item && el('a', { class: 'btn small', href: `/#p=${entry.id}` }, 'عرض'), item && renew, remove),
+        el('div', { class: 'row-actions' }, ...[item && !road && pause, item && renew, remove].filter(Boolean)),
     ].filter(Boolean));
     return node;
 }
