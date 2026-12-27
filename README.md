@@ -1,8 +1,8 @@
-# GeoSave
+# Fazaa (فزعة)
 
-**GeoSave** is a location-aware lending and rental platform. Neighbours list items they lend for free or rent out for a daily price. Others find them nearby, book them for a set period, contact the owner, and rate each other afterwards. Listings are filtered by distance from the visitor (default radius **5 km**) using MongoDB geospatial queries.
+**Fazaa** (فزعة, Arabic for neighbours rallying to help each other) is a location-aware lending and rental platform. Neighbours list items they lend for free or rent out for a daily price. Others find them nearby, book them for a set period, contact the owner, and rate each other afterwards. Listings are filtered by distance from the visitor (default radius **5 km**) using MongoDB geospatial queries.
 
-GeoSave is a **technical intermediary only**. It is not a party to any agreement between users, never receives or holds money between them, and is not liable for loss, damage or compensation. See the [terms of use](frontend/terms.html).
+Fazaa is a **technical intermediary only**. It is not a party to any agreement between users, never receives or holds money between them, and is not liable for loss, damage or compensation. See the [terms of use](frontend/terms.html).
 
 > The web interface is in Arabic (RTL), uses the **IBM Plex Sans Arabic** typeface (self-hosted), and supports light and dark mode automatically.
 
@@ -15,7 +15,7 @@ GeoSave is a **technical intermediary only**. It is not a party to any agreement
 * **Optional refundable deposit:** shown on the listing, and agreed and exchanged directly between the users (the platform never holds it).
 * **Legal acknowledgements:** users must accept the terms at sign-up, and again at every listing and every booking. The date and terms version are stored as evidence.
 * **Mutual ratings:** after the owner confirms the return, each party can rate the other once (1–5 stars with a comment). Ratings are shown on listings.
-* **Paid digital services:** featured listings and a GeoSave Plus subscription. These are the platform's only revenue (see *Business model*).
+* **Paid digital services:** featured listings and a Fazaa Plus subscription. These are the platform's only revenue (see *Business model*).
 * Nearby search using a MongoDB `2dsphere` index and `$geoNear` (radius 0.1–50 km, text search, "available only" and "free only" filters, featured listings first, pagination).
 * Accounts with secure sessions (JWT in an `HttpOnly`, `SameSite=Strict` cookie).
 * Listings with image upload. Every image is validated, resized, stripped of metadata (including GPS/EXIF) and re-encoded to WebP.
@@ -28,13 +28,13 @@ GeoSave is a **technical intermediary only**. It is not a party to any agreement
 
 ## Business model
 
-Everything users do with each other stays free: publishing, searching, booking and rating. GeoSave charges **no commission** and never touches money exchanged between users. Revenue comes only from optional **digital services** that the platform itself provides:
+Everything users do with each other stays free: publishing, searching, booking and rating. Fazaa charges **no commission** and never touches money exchanged between users. Revenue comes only from optional **digital services** that the platform itself provides:
 
 | Service | Price (incl. 15% VAT) | What the user gets |
 | --- | --- | --- |
 | Featured listing, 7 days | 9 SAR | The listing ranks first in nearby search results with a "مميز" badge |
 | Featured listing, 30 days | 29 SAR | Same, for a month |
-| GeoSave Plus, monthly | 19 SAR | Unlimited listings (the free plan allows 5) and a Plus badge |
+| Fazaa Plus, monthly | 19 SAR | Unlimited listings (the free plan allows 5) and a Plus badge |
 
 Prices live in `shared/business.js`. They are always computed on the server, and the client never supplies an amount. Services do not auto-renew. Payments go through a licensed gateway (Moyasar), and the platform does not store card data.
 
@@ -53,7 +53,7 @@ This code implements the product side only. The legal and administrative steps b
 ## Tech stack
 
 * **Frontend:** HTML, CSS, JavaScript (ES modules), served by the backend from the same origin
-* **Backend:** Node.js (≥ 20.9), Express 4, Mongoose 8
+* **Backend:** Node.js (≥ 20.19), Express 4, Mongoose 9
 * **Security:** helmet (CSP, HSTS, …), express-rate-limit, bcryptjs, jsonwebtoken, cookie-parser
 * **Uploads:** multer (in-memory) + sharp
 
@@ -90,7 +90,7 @@ npm install
 npm start
 ```
 
-Open <http://localhost:5000> and sign in with the demo account **demo@geosave.app / Demo1234**.
+Open <http://localhost:5000> and sign in with the demo account **demo@fazaa.test / Demo1234**.
 
 With no `MONGODB_URI`, development mode starts an **embedded MongoDB** automatically (downloaded on first run by `mongodb-memory-server`). It stores its data in `backend/.data/`, so the data survives restarts. On first start it creates demo users and 9 demo listings around Riyadh. If your browser location is elsewhere, the home page offers **"أضف منتجات تجريبية قرب موقعي"**, which adds the demo listings near you. Demo features are disabled whenever `MONGODB_URI` is set.
 
@@ -132,7 +132,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 | Command | Description |
 | --- | --- |
 | `npm start` / `npm run dev` | Run the server (dev mode restarts on file changes) |
-| `npm run build:demo` | Build a standalone single-file demo (`dist/geosave-demo.html`) that runs entirely in the browser |
+| `npm run build:demo` | Build a standalone single-file demo (`dist/fazaa-demo.html`) that runs entirely in the browser |
 | `npm test` | Run the API and security test suite |
 | `npm run make-admin -- user@example.com` | Give an existing user the admin role |
 | `npm run migrate` | Upgrade data created by older versions (safe to run more than once, see below) |
@@ -149,7 +149,7 @@ From v2, the same command adds the lending fields (`deposit`, `maxDays`) to list
 
 ## API
 
-Every request that changes data (`POST`, `DELETE`) must send the header `X-Requested-With: GeoSave`, which protects against CSRF. Authentication uses the `geosave_token` cookie set by login/register.
+Every request that changes data (`POST`, `DELETE`) must send the header `X-Requested-With: Fazaa`, which protects against CSRF. Authentication uses the `fazaa_token` cookie set by login/register.
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
@@ -174,6 +174,10 @@ Every request that changes data (`POST`, `DELETE`) must send the header `X-Reque
 | `GET` | `/api/health` | – | Health check |
 
 ---
+
+## Claude Code skills
+
+The repository ships the [`find-skills`](.claude/skills/find-skills/SKILL.md) skill from [vercel-labs/skills](https://github.com/vercel-labs/skills) (MIT). It helps Claude Code look up and suggest other agent skills with `npx skills find`, and it never installs a skill without your confirmation.
 
 ## Security
 

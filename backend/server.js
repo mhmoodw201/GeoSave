@@ -41,7 +41,7 @@ async function start() {
 
     const app = createApp({ demo: database.embedded });
     const server = app.listen(config.port, () => {
-        console.log(`GeoSave is running on http://localhost:${config.port}`);
+        console.log(`Fazaa is running on http://localhost:${config.port}`);
     });
 
     const shutdown = (signal) => {

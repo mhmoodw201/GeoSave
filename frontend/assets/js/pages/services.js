@@ -71,7 +71,7 @@ export function init() {
                 action: el('a', { class: 'btn btn-ghost btn-block', href: user ? '/add-product.html' : '/register.html', text: user ? 'أضف إعلاناً' : 'أنشئ حساباً مجاناً' }),
             }),
             plan({
-                name: 'GeoSave Plus',
+                name: 'فزعة Plus',
                 price: formatPrice(plus.total),
                 period: ' / شهر',
                 highlight: true,
@@ -108,4 +108,4 @@ export function init() {
 }
 
 // في الموقع العادي تعمل الصفحة مباشرة، وفي النسخة التجريبية يستدعيها الموجّه
-if (!window.__GEOSAVE_SPA__) init();
+if (!window.__FAZAA_SPA__) init();

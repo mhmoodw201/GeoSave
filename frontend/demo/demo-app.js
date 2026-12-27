@@ -1,6 +1,6 @@
 // demo/demo-app.js
-// موجّه النسخة التجريبية أحادية الصفحة: نفس صفحات GeoSave ونفس الكود، مع خادم يعمل في المتصفح.
-// window.__GEOSAVE_SPA__ يُنشأ قبل تحميل الصفحات (عبر banner في build-demo.js) حتى لا تعمل تلقائياً.
+// موجّه النسخة التجريبية أحادية الصفحة: نفس صفحات فزعة ونفس الكود، مع خادم يعمل في المتصفح.
+// window.__FAZAA_SPA__ يُنشأ قبل تحميل الصفحات (عبر banner في build-demo.js) حتى لا تعمل تلقائياً.
 
 import demoData from '../../shared/demo-data.js';
 import { demoApi, seedNear, resetDemoData } from './demo-backend.js';
@@ -16,7 +16,7 @@ import { resetSession } from '../assets/js/session.js';
 import { openDialog } from '../assets/js/ui.js';
 
 const { DEMO_CENTER } = demoData;
-const TEMPLATES = window.__GEOSAVE_TEMPLATES__;
+const TEMPLATES = window.__FAZAA_TEMPLATES__;
 const PAGES = {
     '/index.html': initHome,
     '/login.html': initLogin,
@@ -29,7 +29,7 @@ const PAGES = {
     '/payment-return.html': initPaymentReturn,
 };
 
-const spa = window.__GEOSAVE_SPA__;
+const spa = window.__FAZAA_SPA__;
 Object.assign(spa, {
     path: '/index.html',
     search: '',
@@ -55,7 +55,7 @@ function render() {
 // الروابط التي تفتح في تبويب جديد (مثل الشروط داخل نموذج الحجز) تُعرض في نافذة
 // حتى لا يفقد الزائر ما كان يكتبه
 function openInDialog(url) {
-    const target = new URL(url, 'https://geosave.demo/');
+    const target = new URL(url, 'https://fazaa.invalid/');
     const template = TEMPLATES[target.pathname];
     if (!template) return false;
     const holder = document.createElement('div');
@@ -67,7 +67,7 @@ function openInDialog(url) {
 }
 
 function go(url, { replace = false } = {}) {
-    const target = new URL(url, 'https://geosave.demo/');
+    const target = new URL(url, 'https://fazaa.invalid/');
     let path = target.pathname === '/' ? '/index.html' : target.pathname;
     if (!PAGES[path]) path = '/index.html';
     Object.assign(spa, { path, search: target.search, hash: target.hash });
@@ -107,7 +107,7 @@ function banner() {
     const bar = document.createElement('div');
     bar.className = 'demo-banner';
     const text = document.createElement('span');
-    text.textContent = `نسخة تجريبية تعمل داخل متصفحك، والموقع الافتراضي: ${DEMO_CENTER.label}. للدخول: demo@geosave.app / Demo1234`;
+    text.textContent = `نسخة تجريبية تعمل داخل متصفحك، والموقع الافتراضي: ${DEMO_CENTER.label}. للدخول: demo@fazaa.test / Demo1234`;
     const reset = document.createElement('button');
     reset.type = 'button';
     reset.className = 'link-btn';

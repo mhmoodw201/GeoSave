@@ -45,7 +45,7 @@ async function markPaidAndApply(order) {
     const claimed = await Order.findOneAndUpdate(
         { _id: order._id, appliedAt: null },
         { $set: { status: 'paid', paidAt: new Date(), appliedAt: new Date() } },
-        { new: true }
+        { returnDocument: 'after' }
     ).lean();
     if (!claimed) return Order.findById(order._id).lean();
 

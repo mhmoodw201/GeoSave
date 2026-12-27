@@ -104,7 +104,7 @@ export function init() {
         const state = bookingState(booking, today);
         const actions = [];
         if (booking.status === 'active' && product) {
-            const waUrl = whatsappUrl(product.phoneNumber, `مرحباً، حجزت "${product.name}" عبر GeoSave للفترة ${booking.startDate} إلى ${booking.endDate}.`);
+            const waUrl = whatsappUrl(product.phoneNumber, `مرحباً، حجزت "${product.name}" عبر فزعة للفترة ${booking.startDate} إلى ${booking.endDate}.`);
             if (waUrl) actions.push(el('a', { class: 'btn btn-whatsapp btn-sm', href: waUrl, target: '_blank', rel: 'noopener noreferrer' }, icon('chat'), 'تواصل عبر واتساب'));
             const cancelBtn = el('button', { type: 'button', class: 'btn btn-danger-ghost btn-sm' }, icon('x'), 'إلغاء الحجز');
             cancelBtn.addEventListener('click', () => cancelBooking(booking, cancelBtn));
@@ -280,7 +280,7 @@ export function init() {
                 el('input', { type: 'radio', name: 'rating', value: String(value), required: true }),
                 el('span', { 'aria-hidden': 'true', text: '★' }),
                 el('span', { class: 'sr-only', text: `${value} نجوم` }))));
-        const comment = el('textarea', { name: 'comment', id: 'review-comment', maxlength: '300', rows: '3', placeholder: 'اكتب ملاحظة مختصرة (اختياري)' });
+        const comment = el('textarea', { name: 'comment', id: 'review-comment', maxlength: '300', rows: '3', placeholder: 'اكتب ملاحظة مختصرة (اختياري)…' });
         const submit = el('button', { type: 'submit', class: 'btn btn-primary btn-block' }, icon('star'), 'إرسال التقييم');
         const form = el('form', { class: 'form review-form', novalidate: true },
             el('div', { class: 'checkout-head' },
@@ -352,7 +352,7 @@ export function init() {
             const hash = currentHash();
             select(hash === '#products' ? tabs[1] : hash === '#orders' ? tabs[2] : tabs[0]);
         };
-        if (!window.__GEOSAVE_SPA__) window.addEventListener('hashchange', syncWithHash);
+        if (!window.__FAZAA_SPA__) window.addEventListener('hashchange', syncWithHash);
         syncWithHash();
     }
 
@@ -368,4 +368,4 @@ export function init() {
 }
 
 // في الموقع العادي تعمل الصفحة مباشرة، وفي النسخة التجريبية يستدعيها الموجّه
-if (!window.__GEOSAVE_SPA__) init();
+if (!window.__FAZAA_SPA__) init();

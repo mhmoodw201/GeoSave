@@ -21,12 +21,12 @@ export function init() {
         if (!info.demo) return;
         const fill = el('button', { type: 'button', class: 'btn btn-secondary btn-sm' }, icon('login'), 'استخدم الحساب التجريبي');
         fill.addEventListener('click', () => {
-            form.elements.namedItem('email').value = 'demo@geosave.app';
+            form.elements.namedItem('email').value = 'demo@fazaa.test';
             form.elements.namedItem('password').value = 'Demo1234';
             form.requestSubmit();
         });
         form.before(el('div', { class: 'demo-hint' },
-            el('p', {}, el('strong', { text: 'حساب تجريبي: ' }), el('bdi', { dir: 'ltr', text: 'demo@geosave.app / Demo1234' })),
+            el('p', {}, el('strong', { text: 'حساب تجريبي: ' }), el('bdi', { dir: 'ltr', text: 'demo@fazaa.test / Demo1234' })),
             fill));
     });
 
@@ -53,4 +53,4 @@ export function init() {
 }
 
 // في الموقع العادي تعمل الصفحة مباشرة، وفي النسخة التجريبية يستدعيها الموجّه
-if (!window.__GEOSAVE_SPA__) init();
+if (!window.__FAZAA_SPA__) init();

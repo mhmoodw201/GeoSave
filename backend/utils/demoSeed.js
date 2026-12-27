@@ -39,7 +39,7 @@ async function ensureDemoUsers() {
                     plan: 'free',
                 },
             },
-            { upsert: true, new: true }
+            { upsert: true, returnDocument: 'after' }
         ).lean();
     }
     return users;

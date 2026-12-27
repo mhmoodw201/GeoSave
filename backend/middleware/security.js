@@ -52,7 +52,7 @@ const corsMiddleware = cors({
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 function csrfProtection(req, _res, next) {
     if (SAFE_METHODS.has(req.method)) return next();
-    if (req.get('X-Requested-With') !== 'GeoSave') {
+    if (req.get('X-Requested-With') !== 'Fazaa') {
         return next(new HttpError(403, 'طلب غير مسموح.'));
     }
     return next();

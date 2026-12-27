@@ -116,7 +116,8 @@ export function productImage(path, alt) {
     if (!src) {
         return el('div', { class: 'media-fallback', 'aria-hidden': 'true' }, icon('image'));
     }
-    const img = el('img', { src, alt: alt || '', loading: 'lazy', decoding: 'async' });
+    // أبعاد صريحة تمنع اهتزاز التخطيط أثناء التحميل (الحجم الفعلي يحدده CSS)
+    const img = el('img', { src, alt: alt || '', width: 800, height: 600, loading: 'lazy', decoding: 'async' });
     img.addEventListener('error', () => img.replaceWith(el('div', { class: 'media-fallback', 'aria-hidden': 'true' }, icon('image'))), { once: true });
     return img;
 }
@@ -154,15 +155,15 @@ export function toast(message, type = 'info', timeout = 4500) {
 // ينقل رسالة إلى الصفحة التالية بعد إعادة التوجيه
 export function flash(message, type = 'success') {
     try {
-        sessionStorage.setItem('geosave:flash', JSON.stringify({ message, type }));
+        sessionStorage.setItem('fazaa:flash', JSON.stringify({ message, type }));
     } catch { /* التخزين غير متاح */ }
 }
 
 export function showFlash() {
     try {
-        const raw = sessionStorage.getItem('geosave:flash');
+        const raw = sessionStorage.getItem('fazaa:flash');
         if (!raw) return;
-        sessionStorage.removeItem('geosave:flash');
+        sessionStorage.removeItem('fazaa:flash');
         const { message, type } = JSON.parse(raw);
         if (typeof message === 'string') toast(message, type);
     } catch { /* تجاهل */ }
@@ -226,6 +227,9 @@ export function showFormError(form, message) {
     }
     box.hidden = false;
     box.replaceChildren(icon('alert'), el('span', { text: message }));
+    // نقل التركيز إلى رسالة الخطأ حتى يعرف مستخدم لوحة المفاتيح وقارئ الشاشة ما حدث
+    box.tabIndex = -1;
+    box.focus({ preventScroll: false });
 }
 
 export function emptyState(iconName, title, text, action) {

@@ -14,7 +14,7 @@ const { authLimiter } = require('../middleware/security');
 const router = express.Router();
 const BCRYPT_ROUNDS = 12;
 // هاش وهمي يُستخدم عند عدم وجود البريد حتى يبقى زمن الاستجابة متساوياً (يمنع كشف الحسابات)
-const DUMMY_HASH = bcrypt.hashSync('geosave-dummy-password', BCRYPT_ROUNDS);
+const DUMMY_HASH = bcrypt.hashSync('fazaa-dummy-password', BCRYPT_ROUNDS);
 
 
 // تسجيل مستخدم جديد

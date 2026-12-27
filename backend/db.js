@@ -32,7 +32,7 @@ async function connectDatabase() {
     const server = await MongoMemoryServer.create({
         instance: { dbPath: EMBEDDED_DB_PATH, storageEngine: 'wiredTiger', ip: '127.0.0.1' },
     });
-    await mongoose.connect(server.getUri('geosave'));
+    await mongoose.connect(server.getUri('fazaa'));
 
     return {
         embedded: true,
