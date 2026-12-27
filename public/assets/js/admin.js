@@ -1,0 +1,47 @@
+// الإشراف على البلاغات (يتطلب ADMIN_TOKEN). لا نحفظ الرمز على الجهاز.
+import { $, api, el, toast, confirmAction } from './ui.js';
+
+const form = $('login');
+const list = $('list');
+let headers = {};
+
+async function load() {
+    const { items } = await api('/admin/reports', { headers });
+    list.replaceChildren(...(items.length ? items.map(row) : [el('p', { class: 'muted' }, 'لا توجد بلاغات.')]));
+}
+
+function action(label, style, path, method, question) {
+    const button = el('button', { type: 'button', class: `btn small ${style}` }, label);
+    button.addEventListener('click', async () => {
+        if (question && !(await confirmAction(question, label))) return;
+        try {
+            await api(path, { method, headers });
+            await load();
+        } catch (error) {
+            toast(error.message);
+        }
+    });
+    return button;
+}
+
+function row(item) {
+    return el('article', { class: 'panel' },
+        el('h2', {}, item.title),
+        el('p', {}, item.description),
+        el('p', { class: 'muted small' }, `${item.contact_name} · +${item.phone} · ${item.city}`),
+        el('p', { class: 'small' }, `البلاغات ${item.reports}${item.hidden ? ' (مخفي)' : ''}: ${item.reasons || ''}`),
+        el('div', { class: 'row-actions' },
+            action('حذف', 'danger', `/admin/posts/${item.id}`, 'DELETE', 'تحذف الإعلان نهائياً؟'),
+            action('إبقاء الإعلان', '', `/admin/posts/${item.id}/restore`, 'POST')));
+}
+
+form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    headers = { Authorization: `Bearer ${form.elements.token.value}` };
+    try {
+        await load();
+        form.hidden = true;
+    } catch (error) {
+        toast(error.message);
+    }
+});

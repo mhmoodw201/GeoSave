@@ -1,11 +1,5 @@
 node_modules/
-.env
-.env.*
-!.env.example
-backend/uploads/*
-!backend/uploads/.gitkeep
+.wrangler/
+.dev.vars
 *.log
 .DS_Store
-coverage/
-backend/.data/
-dist/
