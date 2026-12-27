@@ -54,20 +54,29 @@ async function main() {
     });
     const js = bundle.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 
-    const html = `<title>فزعة</title>
-<meta name="description" content="فزعة — استأجر ما تحتاجه من جيرانك (نسخة تجريبية)">
+    const html = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فزعة</title>
+<meta name="claude:search" content="نسخة تجريبية تفاعلية من منصة فزعة لإعارة الأغراض وتأجيرها بين الجيران. يتصفح الزائر أغراضاً قريبة على شكل بطاقات، ويحجزها لفترة محددة، ويقيّم الطرف الآخر، ويجرب الخدمات المدفوعة بدفع تجريبي. واجهة عربية من اليمين لليسار بألوان خضراء مزرقة، وتعمل البيانات داخل المتصفح فقط. Fazaa lending marketplace demo.">
+<meta name="description" content="فزعة — استعِر ما تحتاجه من جيرانك (نسخة تجريبية)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
 <style>${css}
-html { direction: rtl; }
 </style>
+</head>
+<body class="page-home">
 ${sprite}
 ${header}
 <main id="main"></main>
 ${footer}
 <script>window.__FAZAA_TEMPLATES__=${JSON.stringify(templates).replace(/</g, '\\u003c')};</script>
 <script>${js}</script>
+</body>
+</html>
 `;
     fs.mkdirSync(path.dirname(outFile), { recursive: true });
     fs.writeFileSync(outFile, html);
