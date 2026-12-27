@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>أضف إعلان — فزعة</title>
+    <meta name="description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر وأجِّر واطلب المساعدة من القريبين منك في مدينتك.">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#111d1d" media="(prefers-color-scheme: dark)">
+    <meta property="og:title" content="أضف إعلان — فزعة">
+    <meta property="og:description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر وأجِّر واطلب المساعدة من القريبين منك في مدينتك.">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="preload" href="/assets/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/assets/css/styles.css">
+    <script type="module" src="/assets/js/add.js"></script>
+</head>
+<body>
+    <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
+    <header class="top">
+        <div class="wrap top-in">
+            <a class="brand" href="/"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#pin"/></svg><span translate="no">فزعة</span></a>
+            <nav aria-label="التنقل">
+                <a class="nav" href="/my"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#bookmark"/></svg><span>إعلاناتي</span></a>
+                <a class="btn primary small" href="/add"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#plus"/></svg><span>أضف إعلان</span></a>
+            </nav>
+        </div>
+    </header>
+    <main id="main" class="wrap">
+        <div class="narrow">
+        <h1>أضف إعلانك</h1>
+        <p class="muted">مجاني وبدون تسجيل. يبقى الإعلان 60 يوماً ويمكنك تمديده أو حذفه.</p>
+        <form id="form" class="panel form" novalidate>
+            <p id="error" class="error" role="alert" tabindex="-1" hidden></p>
+            <fieldset><legend>وش تبغى؟</legend><div id="kind-options" class="choices"></div></fieldset>
+            <label>العنوان<input name="title" id="title" required minlength="3" maxlength="80" autocomplete="off" placeholder="مثال: سلم ألمنيوم طويل…"></label>
+            <label>التصنيف<select name="category" id="category" required></select></label>
+            <label><span>وصف مختصر <span class="muted small">(اختياري)</span></span><textarea name="description" id="description" rows="3" maxlength="600" autocomplete="off" placeholder="الحالة، وقت التوفر، أي شرط…"></textarea></label>
+            <label id="price-field" hidden><span>السعر اليومي (<span id="currency"></span>)</span><input name="price" id="price" inputmode="decimal" autocomplete="off" dir="ltr"></label>
+            <label><span>صورة <span class="muted small">(اختيارية)</span></span><input type="file" id="image" accept="image/*"></label>
+            <img id="preview" class="preview" alt="معاينة الصورة" width="480" height="360" hidden>
+            <fieldset><legend>المكان</legend>
+                <div class="row">
+                    <label>الدولة<select name="country" id="country" required></select></label>
+                    <label>المدينة<select name="city" id="city" required></select></label>
+                </div>
+                <label><span>الحي <span class="muted small">(اختياري)</span></span><input name="area" id="area" maxlength="60" autocomplete="address-level3" placeholder="مثال: حي النرجس…"></label>
+                <button type="button" class="btn" id="use-gps"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#locate"/></svg><span>حدد موقعي بدقة</span></button>
+                <p id="where-status" class="muted small" aria-live="polite">بدون تحديد الموقع يُستخدم مركز المدينة.</p>
+            </fieldset>
+            <fieldset><legend>التواصل</legend>
+                <label>اسمك أو كنيتك<input name="name" id="name" required minlength="2" maxlength="40" autocomplete="nickname"></label>
+                <label>رقم الجوال<span class="phone" dir="ltr"><span id="dial"></span><input type="tel" name="phone" id="phone" required maxlength="20" inputmode="tel" autocomplete="tel-national"></span></label>
+                <label class="check"><input type="checkbox" name="whatsapp" checked><span>التواصل عبر واتساب</span></label>
+                <label class="check"><input type="checkbox" name="call" checked><span>التواصل باتصال هاتفي</span></label>
+            </fieldset>
+            <label class="trap" aria-hidden="true">اترك هذا الحقل فارغاً<input name="website" tabindex="-1" autocomplete="off"></label>
+            <div id="turnstile"></div>
+            <label class="check"><input type="checkbox" name="acceptTerms" id="accept"><span>أوافق على <a href="/terms" target="_blank" rel="noopener">الشروط</a>، وأعلم أن رقمي يظهر لمن يطلب التواصل، وأن المنصة غير مسؤولة عن أي ضياع أو تلف.</span></label>
+            <button type="submit" class="btn primary block">نشر الإعلان</button>
+        </form>
+        <section id="done" class="panel" hidden tabindex="-1">
+            <h2>انتشر إعلانك</h2>
+            <p>احفظ <strong>رابط الإدارة</strong> التالي. به تحذف إعلانك أو تمدده، ولا يمكن استرجاعه إن ضاع.</p>
+            <input id="manage-link" readonly dir="ltr" aria-label="رابط الإدارة">
+            <div class="row-actions"><button type="button" class="btn primary" id="copy">نسخ الرابط</button><a class="btn" id="view" href="/">عرض الإعلان</a></div>
+        </section>
+        </div>
+    </main>
+    <footer class="foot">
+        <div class="wrap">
+            <p><strong translate="no">فزعة</strong> مجانية بالكامل: بلا رسوم ولا عمولة ولا حسابات.</p>
+            <p class="muted">المنصة وسيط للتعارف بين الجيران فقط، وليست طرفاً في أي اتفاق ولا تتحمل أي ضياع أو تلف أو تعويض.</p>
+            <p><a href="/terms">شروط الاستخدام</a> · <a href="/privacy">الخصوصية</a></p>
+        </div>
+    </footer>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

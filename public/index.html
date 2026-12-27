@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>فزعة — الجيران لبعض</title>
+    <meta name="description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر وأجِّر واطلب المساعدة من القريبين منك في مدينتك.">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#111d1d" media="(prefers-color-scheme: dark)">
+    <meta property="og:title" content="فزعة — الجيران لبعض">
+    <meta property="og:description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر وأجِّر واطلب المساعدة من القريبين منك في مدينتك.">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="preload" href="/assets/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/assets/css/styles.css">
+    <script type="module" src="/assets/js/home.js"></script>
+</head>
+<body>
+    <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
+    <header class="top">
+        <div class="wrap top-in">
+            <a class="brand" href="/"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#pin"/></svg><span translate="no">فزعة</span></a>
+            <nav aria-label="التنقل">
+                <a class="nav" href="/my"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#bookmark"/></svg><span>إعلاناتي</span></a>
+                <a class="btn primary small" href="/add"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#plus"/></svg><span>أضف إعلان</span></a>
+            </nav>
+        </div>
+    </header>
+    <main id="main" class="wrap">
+        <section class="intro">
+            <h1>فزعتك قريبة منك</h1>
+            <p>استعِر، أعِر، أجِّر أو اطلب مساعدة من الناس حولك في مدينتك. مجاناً وبدون تسجيل.</p>
+        </section>
+        <section class="panel" aria-label="البحث">
+            <div class="where">
+                <button type="button" class="btn primary" id="use-gps"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#locate"/></svg><span>استخدم موقعي</span></button>
+                <span class="or">أو</span>
+                <label><span class="sr-only">الدولة</span><select id="country" name="country"></select></label>
+                <label><span class="sr-only">المدينة</span><select id="city" name="city"></select></label>
+                <label class="radius"><span>المسافة</span><select id="radius" name="radius"></select></label>
+            </div>
+            <p id="where-status" class="muted small" aria-live="polite"></p>
+            <form id="search" role="search">
+                <label class="search"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#search"/></svg><span class="sr-only">ابحث</span><input type="search" name="q" maxlength="40" autocomplete="off" placeholder="ابحث، مثل سلم أو دريل أو كرسي متحرك…"></label>
+                <label><span class="sr-only">التصنيف</span><select name="category" id="category"></select></label>
+            </form>
+            <div id="kinds" class="chips" role="group" aria-label="نوع الإعلان"></div>
+        </section>
+        <h2 class="sr-only">الإعلانات القريبة</h2>
+        <p id="count" class="muted" aria-live="polite"></p>
+        <div id="grid" class="grid"></div>
+        <div class="center"><button type="button" class="btn" id="more" hidden>عرض المزيد</button></div>
+    </main>
+    <footer class="foot">
+        <div class="wrap">
+            <p><strong translate="no">فزعة</strong> مجانية بالكامل: بلا رسوم ولا عمولة ولا حسابات.</p>
+            <p class="muted">المنصة وسيط للتعارف بين الجيران فقط، وليست طرفاً في أي اتفاق ولا تتحمل أي ضياع أو تلف أو تعويض.</p>
+            <p><a href="/terms">شروط الاستخدام</a> · <a href="/privacy">الخصوصية</a></p>
+        </div>
+    </footer>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "fazaa",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "فزعة — منصة مجانية بين الجيران للإعارة والتأجير والمساعدة (Cloudflare Pages + D1)",
+  "scripts": {
+    "dev": "wrangler pages dev public --d1 DB --compatibility-date=2025-09-01",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}
