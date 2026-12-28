@@ -1,5 +1,5 @@
 // الاشتراك في إشعارات الطلبات القريبة.
-import { api, store, t } from './ui.js';
+import { api, store, t, el, icon, toast } from './ui.js';
 import { lang } from './i18n.js';
 
 export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -67,4 +67,46 @@ export async function refreshPush() {
     try {
         await send(await subscription(), prefs);
     } catch { /* نحاول في الزيارة القادمة */ }
+}
+
+/** عنوان اشتراك الجهاز يُرسل مع طلبات المحادثة ليصل تنبيهها إليه */
+export async function pushHeader() {
+    const endpoint = await ownEndpoint();
+    return endpoint ? { 'X-Push-Endpoint': endpoint } : {};
+}
+
+/** تنبيهات طلبات التواصل والرسائل: هذا الجهاز أو تلجرام. telegram = مسار طلب رابط الربط */
+export function alertButtons({ telegram, headers }) {
+    const box = el('div', { class: 'row-actions alert-buttons' });
+    if (pushSupported() && !(pushPrefs() && Notification.permission === 'granted')) {
+        const button = el('button', { type: 'button', class: 'btn small' }, icon('bell'), t('نبّه هذا الجهاز'));
+        button.addEventListener('click', async () => {
+            button.disabled = true;
+            try {
+                // لا نحتاج موقعاً لتنبيهات المحادثة
+                await enablePush({ road: 0, city: 0, direct: true, lat: 0, lng: 0 });
+                button.remove();
+                toast(t('تم التفعيل. سننبهك بالطلبات والرسائل'));
+                box.dispatchEvent(new CustomEvent('subscribed', { bubbles: true }));
+            } catch (error) {
+                toast(error.message);
+                button.disabled = false;
+            }
+        });
+        box.append(button);
+    }
+    api('/config').then((config) => {
+        if (!config.telegram) return;
+        const button = el('button', { type: 'button', class: 'btn small' }, icon('send'), t('نبّهني في تلجرام'));
+        button.addEventListener('click', async () => {
+            try {
+                const { url } = await api(telegram, { method: 'POST', headers });
+                location.assign(url);
+            } catch (error) {
+                toast(error.message);
+            }
+        });
+        box.append(button);
+    }).catch(() => {});
+    return box;
 }

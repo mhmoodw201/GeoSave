@@ -4,7 +4,7 @@ import { normalizePhone } from './shared/text.js';
 import { $, api, el, itemIcon, toast, copy, store, countryCity, position, nearestCity, myPosts, confirmAction, emergencyText, mapsLink, dialog, icon, t } from './ui.js';
 import { lang } from './i18n.js';
 import './tips.js';
-import { ownEndpoint } from './push.js';
+import { ownEndpoint, alertButtons } from './push.js';
 
 const form = $('form');
 const fields = form.elements;
@@ -75,7 +75,7 @@ form.addEventListener('submit', async (event) => {
                 kind: 'road', category: fields.problem.value, description: fields.description.value,
                 country: fields.country.value, city: near ? near.city : '', area: '',
                 lat: point.lat, lng: point.lng, precise: true,
-                name: fields.namedItem('name').value, phone: fields.phone.value, whatsapp: true, call: true,
+                name: fields.namedItem('name').value, phone: fields.phone.value, whatsapp: true, call: true, lang,
                 acceptTerms: true, website: fields.website.value, turnstile: turnstileToken, pushEndpoint: await ownEndpoint(),
             },
         });
@@ -92,6 +92,8 @@ form.addEventListener('submit', async (event) => {
 
 function done({ id, token, notified }) {
     const headers = { 'X-Manage-Token': token };
+    $('requests').href = `/chat#post=${id}`;
+    $('alerts-box').replaceChildren(alertButtons({ telegram: `/posts/${id}/telegram`, headers }));
     $('manage-link').value = `${location.origin}/my#manage=${id}.${token}`;
     form.hidden = true;
     $('notified').textContent = notified
@@ -104,11 +106,11 @@ function done({ id, token, notified }) {
         if (document.hidden) return;
         try {
             const { item } = await api(`/posts/${id}`, { headers });
-            if (item.contacts) $('seen').textContent = t('طُلب رقمك {n} مرة. انتظر الاتصال.', { n: item.contacts });
+            if (item.contacts) $('seen').textContent = t('وصلك {n} من طلبات التواصل. اقبل أحدها.', { n: item.contacts });
         } catch (error) {
             if (error.status === 404) clearInterval(timer);
         }
-    }, 20_000);
+    }, 10_000);
 
     $('stop').addEventListener('click', async () => {
         if (!(await confirmAction(t('توقف الطلب ويُحذف موقعك؟'), t('أوقف الطلب')))) return;

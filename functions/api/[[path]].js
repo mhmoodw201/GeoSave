@@ -6,14 +6,15 @@ import { parsePost, number } from '../../lib/validate.js';
 import { CITY_KINDS, CATEGORIES, ROAD_PROBLEMS, ROAD_HOURS, EXPIRY_DAYS } from '../../public/assets/js/shared/data.js';
 import { searchable } from '../../public/assets/js/shared/text.js';
 import { vapidKeys, subscribe, unsubscribe, recipients, notify, cleanupSubs } from '../../lib/push.js';
+import { kilometers } from '../../lib/geo.js';
+import { createRequest, listRequests, thread, removePosts, subId } from '../../lib/chat.js';
+import { webhook, setup, botName, linkFor, notifyNearby } from '../../lib/telegram.js';
 
 const DAY = 86_400_000;
 const lifetime = (kind) => (kind === 'road' ? ROAD_HOURS * 3_600_000 : EXPIRY_DAYS * DAY);
 const PAGE = 24;
 // طلب الفزعة يحتاج بلاغات أكثر حتى لا يخفي قلة طلباً لشخص عالق
 const HIDE_AFTER = { road: 5, city: 3 };
-const MAX_ACTIVE = { road: 2, city: 10 }; // لكل رقم جوال
-const ROAD_CONTACT_CAP = 30;
 const COLUMNS = 'id, kind, category, title, description, country, city, area, precise, contact_name, created_at, expires_at, image IS NOT NULL AS has_image';
 
 function publicPost(row, distance) {
@@ -33,13 +34,6 @@ function publicPost(row, distance) {
         expiresAt: row.expires_at,
         ...(distance === undefined ? {} : { distance: Math.round(distance * 10) / 10 }),
     };
-}
-
-function kilometers(lat1, lng1, lat2, lng2) {
-    const rad = Math.PI / 180;
-    const h = Math.sin(((lat2 - lat1) * rad) / 2) ** 2
-        + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lng2 - lng1) * rad) / 2) ** 2;
-    return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
 /** الإعلان الظاهر للعامة: غير مخفي ولا موقوف ولا منتهٍ */
@@ -134,13 +128,11 @@ async function create(db, env, request, context) {
     if (await db.prepare('SELECT 1 FROM blocked WHERE phone = ?').bind(await sha256(post.phone)).first()) {
         throw new HttpError(403, 'هذا الرقم محظور من النشر لمخالفة الشروط.');
     }
+    // إعلان واحد لكل رقم في الوقت نفسه، وطلب طريق واحد مستقل عنه حتى لا يُحرم عالق من المساعدة
     const road = post.kind === 'road';
-    const { results: active } = await db.prepare(
-        `SELECT title, kind FROM posts WHERE phone = ? AND expires_at > ? AND kind ${road ? '=' : '<>'} 'road'`
-    ).bind(post.phone, Date.now()).all();
-    if (active.length >= MAX_ACTIVE[road ? 'road' : 'city']) throw new HttpError(429, 'وصلت للحد الأقصى من الإعلانات النشطة لهذا الرقم. أوقف أو احذف إعلاناً أولاً.');
-    if (!road && active.some((p) => p.kind === post.kind && searchable(p.title) === searchable(post.title))) {
-        throw new HttpError(409, 'نشرت هذا الإعلان من قبل.');
+    const active = await db.prepare(`SELECT 1 FROM posts WHERE phone = ? AND expires_at > ? AND kind ${road ? '=' : '<>'} 'road'`).bind(post.phone, Date.now()).first();
+    if (active) {
+        throw new HttpError(429, road ? 'لديك طلب فزعة نشط. أوقفه أولاً من «إعلاناتي».' : 'لكل شخص إعلان واحد في الوقت نفسه. احذف إعلانك الحالي من «إعلاناتي» أولاً.');
     }
 
     const id = crypto.randomUUID();
@@ -148,13 +140,13 @@ async function create(db, env, request, context) {
     const now = Date.now();
     await db.prepare(
         `INSERT INTO posts (id, kind, category, title, description, search, country, city, area, lat, lng, precise,
-         contact_name, phone, whatsapp, phone_call, image, image_type, token_hash, created_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         contact_name, phone, whatsapp, phone_call, image, image_type, token_hash, created_at, expires_at, owner_sub, owner_lang)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
         id, post.kind, post.category, post.title, post.description, searchable(`${post.title} ${post.description} ${post.area} ${post.city}`),
         post.country, post.city, post.area, post.lat, post.lng, Number(post.precise),
         post.contactName, post.phone, Number(post.whatsapp), Number(post.call), post.bytes, post.type,
-        await sha256(token), now, now + lifetime(post.kind)
+        await sha256(token), now, now + lifetime(post.kind), await subId(body.pushEndpoint), body.lang === 'en' ? 'en' : 'ar'
     ).run();
 
     // ننبه القريبين بطلبات الفزعة وطلبات الجيران (لا العروض)، بحد لكل ناشر حتى لا تتحول لإزعاج
@@ -166,7 +158,11 @@ async function create(db, env, request, context) {
         });
         const own = typeof body.pushEndpoint === 'string' ? body.pushEndpoint : '';
         if (allowed) near = await recipients(db, env, post, kilometers, own);
-        context.waitUntil(notify(db, env, { ...post, id }, near, new URL(request.url).origin).catch((error) => console.error('push', error)));
+        const origin = new URL(request.url).origin;
+        context.waitUntil(Promise.all([
+            notify(db, env, { ...post, id }, near, origin),
+            allowed ? notifyNearby(db, env, { ...post, id }, origin) : null,
+        ]).catch((error) => console.error('push', error)));
     }
 
     context.waitUntil(Promise.all([cleanup(db), cleanupSubs(db)]));
@@ -183,6 +179,9 @@ async function route(context) {
     const db = env.DB;
     await ensureSchema(db);
 
+    // تلجرام يتحقق منه برمزه السري لا بترويسات المتصفح
+    if (path === '/telegram' && method === 'POST') return webhook(db, env, request);
+
     // حماية الطلبات المعدِّلة من المواقع الأخرى
     if (method !== 'GET') {
         const origin = request.headers.get('Origin');
@@ -192,7 +191,7 @@ async function route(context) {
     }
 
     if (method === 'GET' && path === '/config') {
-        return json({ turnstileSiteKey: env.TURNSTILE_SECRET ? env.TURNSTILE_SITE_KEY || null : null, pushKey: (await vapidKeys(db)).publicKey });
+        return json({ turnstileSiteKey: env.TURNSTILE_SECRET ? env.TURNSTILE_SITE_KEY || null : null, pushKey: (await vapidKeys(db)).publicKey, telegram: await botName(db, env) });
     }
     if (path === '/push' && (method === 'POST' || method === 'DELETE')) {
         await rateLimit(db, `sub:${await visitorId(db, env, request)}`, 60, 3600);
@@ -204,7 +203,7 @@ async function route(context) {
     if (path === '/posts' && method === 'GET') return search(db, url);
     if (path === '/posts' && method === 'POST') return create(db, env, request, context);
 
-    const match = path.match(/^\/posts\/([0-9a-f-]{36})(?:\/(image|contact|report|renew|pause))?$/);
+    const match = path.match(/^\/posts\/([0-9a-f-]{36})(?:\/(image|requests|telegram|report|renew|pause))?$/);
     if (match) {
         const [, id, action] = match;
         if (!action && method === 'GET') {
@@ -212,8 +211,8 @@ async function route(context) {
             if (request.headers.get('X-Manage-Token')) {
                 await rateLimit(db, `manage:${await visitorId(db, env, request)}`, 300, 3600);
                 await requireOwner(db, request, id);
-                const row = await db.prepare(`SELECT ${COLUMNS}, paused, contacts, hidden FROM posts WHERE id = ?`).bind(id).first();
-                return json({ item: { ...publicPost(row), paused: Boolean(row.paused), hidden: Boolean(row.hidden), expired: row.expires_at <= Date.now(), contacts: row.contacts } });
+                const row = await db.prepare(`SELECT ${COLUMNS}, paused, contacts, hidden, (SELECT COUNT(*) FROM requests WHERE post_id = posts.id AND status = 'pending') AS pending FROM posts WHERE id = ?`).bind(id).first();
+                return json({ item: { ...publicPost(row), paused: Boolean(row.paused), hidden: Boolean(row.hidden), expired: row.expires_at <= Date.now(), contacts: row.contacts, pending: row.pending } });
             }
             return json({ item: publicPost(await findPost(db, id)) });
         }
@@ -227,10 +226,7 @@ async function route(context) {
         if (!action && method === 'DELETE') {
             await rateLimit(db, `manage:${await visitorId(db, env, request)}`, 300, 3600);
             await requireOwner(db, request, id);
-            await db.batch([
-                db.prepare('DELETE FROM posts WHERE id = ?').bind(id),
-                db.prepare('DELETE FROM reports WHERE post_id = ?').bind(id),
-            ]);
+            await removePosts(db, 'id', id);
             return json({ ok: true });
         }
         if (action === 'renew' && method === 'POST') {
@@ -248,22 +244,19 @@ async function route(context) {
                 headers: { ...SECURITY_HEADERS, 'Content-Type': row.image_type, 'Cache-Control': 'public, max-age=3600' },
             });
         }
-        // الرقم لا يظهر في القوائم؛ يُطلب عند الضغط وبحد أقصى لمنع سحب الأرقام آلياً
-        if (action === 'contact' && method === 'POST') {
-            const who = await visitorId(db, env, request);
-            await rateLimit(db, `contact:${who}`, 40, 3600);
-            const row = await findPost(db, id, 'kind, contacts, contact_name, phone, whatsapp, phone_call, lat, lng');
-            // المواقع الدقيقة أشد حساسية: حد أقل للزائر وسقف لكل طلب يمنعان جمعها
-            if (row.kind === 'road') {
-                await rateLimit(db, `road-contact:${who}`, 10, 3600);
-                if (row.contacts >= ROAD_CONTACT_CAP) throw new HttpError(429, 'وصل هذا الطلب للحد الأقصى من طلبات التواصل.');
-            }
-            await db.prepare('UPDATE posts SET contacts = contacts + 1 WHERE id = ?').bind(id).run();
-            return json({
-                name: row.contact_name, phone: row.phone, whatsapp: Boolean(row.whatsapp), call: Boolean(row.phone_call),
-                // الموقع الدقيق لطلبات الطريق فقط
-                ...(row.kind === 'road' ? { lat: row.lat, lng: row.lng } : {}),
-            });
+        // الرقم لا يُعطى لأحد هنا: الفازع يرسل طلباً وصاحب الإعلان يقرر
+        if (action === 'requests' && method === 'POST') {
+            return createRequest(context, await findPost(db, id, 'id, title, lat, lng, precise, owner_sub, owner_tg, owner_lang'));
+        }
+        if (action === 'requests' && method === 'GET') {
+            await rateLimit(db, `chat:${await visitorId(db, env, request)}`, 3000, 3600);
+            await requireOwner(db, request, id);
+            return listRequests(context, id);
+        }
+        if (action === 'telegram' && method === 'POST') {
+            await rateLimit(db, `manage:${await visitorId(db, env, request)}`, 300, 3600);
+            await requireOwner(db, request, id);
+            return json({ url: await linkFor(db, env, 'post', id) });
         }
         if (action === 'report' && method === 'POST') {
             const body = await readJson(request, 2048);
@@ -279,6 +272,23 @@ async function route(context) {
             ]);
             return json({ ok: true });
         }
+    }
+
+    const chat = path.match(/^\/requests\/([0-9a-f-]{36})(?:\/(status|messages|telegram))?$/);
+    if (chat) {
+        const [, id, action] = chat;
+        if (action === 'telegram' && method === 'POST') {
+            await rateLimit(db, `manage:${await visitorId(db, env, request)}`, 300, 3600);
+            const row = await db.prepare('SELECT token_hash FROM requests WHERE id = ?').bind(id).first();
+            if (!row || (await sha256(request.headers.get('X-Chat-Token') || '')) !== row.token_hash) throw new HttpError(403, 'غير مسموح.');
+            return json({ url: await linkFor(db, env, 'request', id) });
+        }
+        return thread(context, id, action);
+    }
+
+    if (path === '/admin/telegram' && method === 'POST') {
+        await requireAdmin(db, env, request);
+        return json({ bot: await setup(db, env, url.origin) });
     }
 
     // الإشراف
@@ -299,11 +309,8 @@ async function route(context) {
         if (sub === '/block' && method === 'POST') {
             const row = await db.prepare('SELECT phone FROM posts WHERE id = ?').bind(id).first();
             if (!row) throw new HttpError(404, 'الإعلان غير موجود.');
-            await db.batch([
-                db.prepare('INSERT OR IGNORE INTO blocked (phone, created_at) VALUES (?, ?)').bind(await sha256(row.phone), Date.now()),
-                db.prepare('DELETE FROM reports WHERE post_id IN (SELECT id FROM posts WHERE phone = ?)').bind(row.phone),
-                db.prepare('DELETE FROM posts WHERE phone = ?').bind(row.phone),
-            ]);
+            await db.prepare('INSERT OR IGNORE INTO blocked (phone, created_at) VALUES (?, ?)').bind(await sha256(row.phone), Date.now()).run();
+            await removePosts(db, 'phone', row.phone);
             return json({ ok: true });
         }
         if (restore && method === 'POST') {
@@ -314,10 +321,7 @@ async function route(context) {
             return json({ ok: true });
         }
         if (!sub && method === 'DELETE') {
-            await db.batch([
-                db.prepare('DELETE FROM posts WHERE id = ?').bind(id),
-                db.prepare('DELETE FROM reports WHERE post_id = ?').bind(id),
-            ]);
+            await removePosts(db, 'id', id);
             return json({ ok: true });
         }
     }

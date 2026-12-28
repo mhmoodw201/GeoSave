@@ -49,14 +49,16 @@
             </fieldset>
             <label class="trap" aria-hidden="true">اترك هذا الحقل فارغاً<input name="website" tabindex="-1" autocomplete="off"></label>
             <div id="turnstile"></div>
-            <label class="check"><input type="checkbox" name="acceptTerms"><span data-only="ar">أعلم أن <strong>موقعي الدقيق ورقمي</strong> يظهران لأي شخص يطلب التواصل خلال 6 ساعات أو حتى أوقف الطلب، وأوافق على <a href="/terms" target="_blank" rel="noopener">الشروط</a>.</span><span data-only="en">I understand that <strong>my exact location and number</strong> are shown to anyone who asks to contact me, for 6 hours or until I stop the request, and I accept the <a href="/terms" target="_blank" rel="noopener">terms</a>.</span></label>
+            <label class="check"><input type="checkbox" name="acceptTerms"><span data-only="ar">أعلم أن طلبي يظهر للقريبين 6 ساعات أو حتى أوقفه، وأن <strong>رقمي وموقعي الدقيق</strong> لا يراهما إلا من أشاركهما معه، وأوافق على <a href="/terms" target="_blank" rel="noopener">الشروط</a>.</span><span data-only="en">I understand that my request is visible to people nearby for 6 hours or until I stop it, that <strong>my number and exact location</strong> are seen only by the person I share them with, and I accept the <a href="/terms" target="_blank" rel="noopener">terms</a>.</span></label>
             <button type="submit" class="btn danger block">أطلب الفزعة</button>
         </form>
         <section id="done" class="panel" hidden tabindex="-1">
             <h2>طلبك ظاهر الآن لمن حولك</h2>
             <p id="notified" class="muted"></p>
-            <p id="seen" class="muted" aria-live="polite">لم يطلب أحد رقمك بعد.</p>
-            <button type="button" class="btn primary block" id="stop">وصلت الفزعة، أوقف الطلب</button>
+            <p id="seen" class="muted" aria-live="polite">لم يصلك طلب تواصل بعد.</p>
+            <a class="btn primary block" id="requests">طلبات التواصل</a>
+            <div id="alerts-box"></div>
+            <button type="button" class="btn block" id="stop">وصلت الفزعة، أوقف الطلب</button>
             <label><span class="muted small">رابط الإدارة (لإيقاف الطلب من جهاز آخر)</span><input id="manage-link" readonly dir="ltr"></label>
             <button type="button" class="btn small" id="copy">نسخ الرابط</button>
         </section>

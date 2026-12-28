@@ -193,6 +193,19 @@ export const placeText = (item) => [item.area, t(item.city)].filter(Boolean).joi
 /** عنوان طلب الطريق يولده الخادم من قائمة ثابتة فيُترجم، أما غيره فنص المستخدم كما كتبه */
 export const titleText = (item) => (item.kind === 'road' ? t(item.title) : item.title);
 
+/** طلبات التواصل التي أرسلتها من هذا الجهاز: { id, token, postId, title } */
+export const myAsks = {
+    all: () => store.get('fazaa:asks', []),
+    add(entry) {
+        return store.set('fazaa:asks', [entry, ...this.all().filter((a) => a.id !== entry.id)].slice(0, 50));
+    },
+    remove(id) {
+        store.set('fazaa:asks', this.all().filter((a) => a.id !== id));
+    },
+};
+
+export const genderText = (gender) => t(gender === 'f' ? 'أنثى' : 'ذكر');
+
 export const myPosts = {
     all: () => store.get('fazaa:mine', []),
     add(entry) {

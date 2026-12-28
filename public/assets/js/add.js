@@ -4,7 +4,7 @@ import { normalizePhone } from './shared/text.js';
 import { $, api, el, icon, toast, copy, store, fillSelect, countryCity, position, nearestCity, myPosts, t } from './ui.js';
 import { lang } from './i18n.js';
 import './tips.js';
-import { ownEndpoint } from './push.js';
+import { ownEndpoint, alertButtons } from './push.js';
 
 const form = $('form');
 const submit = form.querySelector('button[type=submit]');
@@ -100,7 +100,6 @@ function problem() {
     if (!fields.category.value) return ['اختر التصنيف.', fields.category];
     if (fields.name.value.trim().length < 2) return ['اكتب اسمك أو كنيتك.', fields.name];
     if (!normalizePhone(fields.phone.value, place.country().dial)) return ['رقم الجوال غير صحيح.', fields.phone];
-    if (!fields.whatsapp.checked && !fields.call.checked) return ['اختر طريقة تواصل واحدة على الأقل.', fields.whatsapp];
     if (!fields.acceptTerms.checked) return ['وافق على الشروط للنشر.', fields.acceptTerms];
     return null;
 }
@@ -123,7 +122,7 @@ form.addEventListener('submit', async (event) => {
                 country: fields.country.value, city: fields.city.value, area: fields.area.value,
                 lat: point.lat, lng: point.lng, precise: Boolean(gps),
                 name: fields.name.value, phone: fields.phone.value,
-                whatsapp: fields.whatsapp.checked, call: fields.call.checked,
+                whatsapp: true, call: true, lang,
                 acceptTerms: true, website: fields.website.value, turnstile: turnstileToken, pushEndpoint: await ownEndpoint(),
             },
         });
@@ -132,6 +131,7 @@ form.addEventListener('submit', async (event) => {
         form.hidden = true;
         $('manage-link').value = manage;
         $('view').href = `/#p=${result.id}`;
+        $('alerts-box').replaceChildren(el('p', { class: 'muted small' }, t('فعّل التنبيه ليصلك طلب التواصل:')), alertButtons({ telegram: `/posts/${result.id}/telegram`, headers: { 'X-Manage-Token': result.token } }));
         $('done').hidden = false;
         $('done').focus();
     } catch (error) {
@@ -141,6 +141,17 @@ form.addEventListener('submit', async (event) => {
         if (widget !== undefined) window.turnstile.reset(widget);
     }
 });
+
+// ننبه من لديه إعلان قبل أن يعبّئ النموذج (الخادم هو من يفرض القاعدة)
+(async () => {
+    for (const entry of myPosts.all().filter((p) => !p.road).slice(0, 3)) {
+        const found = await api(`/posts/${entry.id}`, { headers: { 'X-Manage-Token': entry.token } }).catch(() => null);
+        if (found && !found.item.expired) {
+            $('has-post').hidden = false;
+            return;
+        }
+    }
+})();
 
 $('copy').addEventListener('click', () => copy($('manage-link').value, $('manage-link')));
 

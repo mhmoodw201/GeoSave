@@ -2,10 +2,11 @@
 import { CATEGORIES, CITY_KINDS, ROAD_PROBLEMS, RADII, ROAD_RADII } from './shared/data.js';
 import {
     $, api, el, icon, itemIcon, countText, toast, dialog, copy, store, fillSelect, countryCity, position, nearestCity,
-    kindBadge, distanceText, placeText, emergencyText, mapsLink, since, myPosts, titleText, t,
+    kindBadge, distanceText, placeText, emergencyText, mapsLink, since, myPosts, myAsks, titleText, t,
 } from './ui.js';
+import { lang } from './i18n.js';
 import './tips.js';
-import { pushSupported, isIos, pushPrefs, enablePush, disablePush, refreshPush } from './push.js';
+import { pushSupported, isIos, pushPrefs, enablePush, disablePush, refreshPush, ownEndpoint } from './push.js';
 
 const grid = $('grid');
 const form = $('search');
@@ -13,6 +14,9 @@ const more = $('more');
 const saved = store.get('fazaa:place', null);
 const state = { point: null, city: null, kind: '', page: 1, request: 0, section: 'city', gps: false };
 const isRoad = () => state.section === 'road';
+
+/** إعلاناتي الحية من الخادم: id → { entry, item } */
+let own = new Map();
 
 const radii = () => store.get('fazaa:radius', {})[state.section] || (isRoad() ? 25 : 5);
 function fillFilters() {
@@ -79,13 +83,16 @@ const facts = (item) => el('p', { class: 'facts' },
     fact('clock', since(item.createdAt)));
 
 function card(item) {
-    return el('article', { class: 'card' },
+    const mine = own.get(item.id)?.item;
+    const status = mine && (mine.hidden ? 'مخفي بسبب البلاغات' : mine.paused ? 'موقوف' : '');
+    return el('article', { class: `card${mine ? ' mine' : ''}` },
         el('a', { class: 'card-link', href: `#p=${item.id}`, onclick: (event) => { event.preventDefault(); open(item); } },
             picture(item),
             el('div', { class: 'card-body' },
-                kindBadge(item.kind),
+                el('div', { class: 'badges' }, mine && el('span', { class: 'badge yours' }, t('إعلانك')), kindBadge(item.kind), status && el('span', { class: 'badge' }, t(status))),
                 el('h3', { dir: 'auto' }, titleText(item)),
-                facts(item))));
+                facts(item),
+                mine?.pending ? el('p', { class: 'pending' }, t('طلبات تواصل جديدة: {n}', { n: mine.pending })) : null)));
 }
 
 function emptyState(title, text, action) {
@@ -114,7 +121,10 @@ async function load(append = false, quiet = false) {
     try {
         const data = await api(`/posts?${params}`);
         if (request !== state.request) return;
-        const cards = data.items.map(card);
+        // إعلاني يظهر أولاً دائماً ولو كان خارج المسافة المختارة، ما لم أكن أبحث أو أصفي
+        const filtered = params.has('q') || params.has('category') || params.has('kind');
+        const first = filtered ? [] : [...own.values()].map((o) => o.item).filter((i) => (i.kind === 'road') === isRoad());
+        const cards = [...(append ? [] : first), ...data.items.filter((i) => !first.some((f) => f.id === i.id))].map(card);
         if (append) grid.append(...cards);
         else if (cards.length) grid.replaceChildren(...cards);
         else {
@@ -122,7 +132,8 @@ async function load(append = false, quiet = false) {
                 ? emptyState(t('ما فيه طلبات طريق قريبة'), t('الحمد لله على السلامة. ارجع هنا وقت ما تكون على الطريق.'))
                 : emptyState(t('ما فيه إعلانات قريبة'), t('وسّع المسافة، أو كن أول من يضيف طلباً في حيّك.')));
         }
-        $('count').textContent = data.total ? countText(data.total, isRoad() ? ['طلب', 'طلبان', 'طلبات', 'طلباً'] : ['إعلان', 'إعلانان', 'إعلانات', 'إعلاناً'], isRoad() ? ['request', 'requests'] : ['post', 'posts']) : '';
+        const total = data.total + first.filter((f) => !data.items.some((i) => i.id === f.id)).length;
+        $('count').textContent = total ? countText(total, isRoad() ? ['طلب', 'طلبان', 'طلبات', 'طلباً'] : ['إعلان', 'إعلانان', 'إعلانات', 'إعلاناً'], isRoad() ? ['request', 'requests'] : ['post', 'posts']) : '';
         more.hidden = !data.hasMore;
     } catch (error) {
         if (request !== state.request || quiet) return;
@@ -147,29 +158,58 @@ function search() {
     load();
 }
 
+/** الفازع لا يرى رقماً: يرسل طلباً ويقرر صاحب الإعلان */
 function contactSection(item) {
     const box = el('div', { class: 'contact' });
-    const show = el('button', { type: 'button', class: 'btn primary block' }, icon('chat'), t('تواصل'));
-    show.addEventListener('click', async () => {
-        show.disabled = true;
-        try {
-            const c = await api(`/posts/${item.id}/contact`, { method: 'POST' });
-            const message = encodeURIComponent(t('السلام عليكم، شفت إعلانك "{title}" في فزعة.', { title: titleText(item) }));
-            const number = el('input', { readonly: true, dir: 'ltr', value: `+${c.phone}`, 'aria-label': t('رقم التواصل') });
-            box.replaceChildren(...[
-                el('div', { class: 'row-actions' },
-                    c.whatsapp && el('a', { class: 'btn whatsapp', href: `https://wa.me/${c.phone}?text=${message}`, target: '_blank', rel: 'noopener noreferrer' }, icon('chat'), t('واتساب')),
-                    c.call && el('a', { class: 'btn primary', href: `tel:+${c.phone}` }, icon('phone'), t('اتصال'))),
-                c.lat !== undefined && el('a', { class: 'btn block', href: mapsLink(c), target: '_blank', rel: 'noopener noreferrer' }, icon('pin'), t('افتح موقعه في الخرائط')),
-                el('div', { class: 'number' }, number, el('button', { type: 'button', class: 'btn small', onclick: () => copy(number.value, number) }, t('نسخ'))),
-            ].filter(Boolean));
-        } catch (error) {
-            toast(error.message);
-            show.disabled = false;
-        }
-    });
+    const follow = (ask) => box.replaceChildren(el('a', { class: 'btn primary block', href: `/chat#r=${ask.id}` }, icon('chat'), t('متابعة طلبك')));
+    const sent = myAsks.all().find((a) => a.postId === item.id);
+    if (sent) {
+        follow(sent);
+        return box;
+    }
+    const show = el('button', { type: 'button', class: 'btn primary block ask' }, icon('chat'), t(item.kind === 'road' ? 'أنا أفزع له' : 'طلب تواصل'));
+    show.addEventListener('click', () => box.replaceChildren(askForm(item, follow)));
     box.append(show);
     return box;
+}
+
+function askForm(item, follow) {
+    const me = store.get('fazaa:me', {});
+    const name = el('input', { name: 'name', maxlength: 40, autocomplete: 'nickname', value: me.name || '', required: true });
+    const note = el('input', { name: 'note', maxlength: 140, autocomplete: 'off', placeholder: t('مثال: معي اشتراك بطارية، أوصلك خلال 10 دقائق…') });
+    const gender = (value, label) => el('label', { class: 'choice' }, el('input', { type: 'radio', name: 'gender', value, checked: me.gender === value }), el('span', {}, t(label)));
+    const distance = el('input', { type: 'checkbox', name: 'distance', checked: true });
+    const submit = el('button', { type: 'submit', class: 'btn primary block' }, t('إرسال الطلب'));
+    const form = el('form', { class: 'form ask-form' },
+        el('label', {}, t('اسمك أو كنيتك'), name),
+        el('div', { class: 'choices genders' }, gender('m', 'ذكر'), gender('f', 'أنثى')),
+        el('label', {}, t('ملاحظة (اختياري)'), note),
+        item.precise ? el('label', { class: 'check' }, distance, el('span', {}, t('أظهر له كم أبعد عنه (لا نرسل موقعي)'))) : null,
+        submit);
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const chosen = form.elements.gender.value;
+        if (name.value.trim().length < 2) return toast(t('اكتب اسمك أو كنيتك.'));
+        if (!chosen) return toast(t('اختر: ذكر أو أنثى.'));
+        submit.disabled = true;
+        try {
+            const point = item.precise && distance.checked ? await position().catch(() => null) : null;
+            const result = await api(`/posts/${item.id}/requests`, {
+                method: 'POST',
+                body: { name: name.value, gender: chosen, note: note.value, ...(point ? { lat: point.lat, lng: point.lng } : {}), lang, pushEndpoint: await ownEndpoint() },
+            });
+            store.set('fazaa:me', { ...me, name: name.value.trim(), gender: chosen });
+            const ask = { id: result.id, token: result.token, postId: item.id, title: titleText(item) };
+            const saved = myAsks.add(ask);
+            follow(ask);
+            if (saved) location.assign(`/chat#r=${ask.id}`);
+            else toast(t('المتصفح يمنع الحفظ. أبقِ رابط الإدارة عندك.'));
+        } catch (error) {
+            toast(error.message);
+            submit.disabled = false;
+        }
+    });
+    return form;
 }
 
 function reportPanel(item) {
@@ -228,7 +268,9 @@ function extras(item) {
 
 /** زر الإيقاف لصاحب الطلب بدل زر التواصل */
 function ownerSection(item, entry, node) {
-    const stop = el('button', { type: 'button', class: 'btn primary block' }, t(item.kind === 'road' ? 'وصلت الفزعة، أوقف الطلب' : 'أوقف الطلب'));
+    const pending = own.get(item.id)?.item.pending;
+    const requests = el('a', { class: 'btn primary block', href: `/chat#post=${item.id}` }, icon('chat'), pending ? t('طلبات التواصل ({n})', { n: pending }) : t('طلبات التواصل'));
+    const stop = el('button', { type: 'button', class: 'btn block' }, t(item.kind === 'road' ? 'وصلت الفزعة، أوقف الطلب' : 'أوقف الطلب'));
     stop.addEventListener('click', async () => {
         stop.disabled = true;
         const headers = { 'X-Manage-Token': entry.token };
@@ -241,31 +283,33 @@ function ownerSection(item, entry, node) {
             }
             node().close();
             toast(t(item.kind === 'road' ? 'توقف الطلب. الحمد لله على السلامة' : 'توقف الطلب. تقدر تشغّله من إعلاناتي'));
-            showMine();
+            await showMine();
             search();
         } catch (error) {
             toast(error.message);
             stop.disabled = false;
         }
     });
-    return el('div', { class: 'contact' }, el('p', { class: 'muted' }, t('هذا طلبك.')), stop);
+    return el('div', { class: 'contact' }, requests, stop);
 }
 
-/** تذكير صاحب طلب الطريق النشط بإيقافه */
+/** يجلب إعلاناتي، ويذكر صاحب طلب الطريق النشط بإيقافه */
 async function showMine() {
-    const banner = $('mine-active');
-    const active = [];
-    for (const entry of myPosts.all().filter((p) => p.road).slice(0, 3)) {
+    const found = new Map();
+    for (const entry of myPosts.all().slice(0, 5)) {
         try {
             const { item } = await api(`/posts/${entry.id}`, { headers: { 'X-Manage-Token': entry.token } });
-            if (!item.expired) active.push({ entry, item });
+            if (!item.expired) found.set(entry.id, { entry, item });
         } catch (error) {
             if (error.status === 404) myPosts.remove(entry.id);
         }
     }
-    banner.hidden = !active.length;
-    if (!active.length) return;
-    const [{ entry, item }] = active;
+    own = found;
+    const banner = $('mine-active');
+    const road = [...found.values()].find((o) => o.item.kind === 'road');
+    banner.hidden = !road;
+    if (!road) return;
+    const { entry, item } = road;
     const stop = el('button', { type: 'button', class: 'btn primary small' }, t('وصلت الفزعة'));
     stop.addEventListener('click', async () => {
         stop.disabled = true;
@@ -273,14 +317,16 @@ async function showMine() {
             await api(`/posts/${entry.id}`, { method: 'DELETE', headers: { 'X-Manage-Token': entry.token } });
             myPosts.remove(entry.id);
             toast(t('توقف الطلب. الحمد لله على السلامة'));
-            showMine();
+            await showMine();
             search();
         } catch (error) {
             toast(error.message);
             stop.disabled = false;
         }
     });
-    banner.replaceChildren(el('p', {}, t('طلبك «{title}» شغال. مرات طلب رقمك: {n}', { title: titleText(item), n: item.contacts })), stop);
+    banner.replaceChildren(
+        el('p', {}, t('طلبك «{title}» شغال. طلبات تواصل جديدة: {n}', { title: titleText(item), n: item.pending })),
+        el('div', { class: 'row-actions' }, el('a', { class: 'btn small', href: `/chat#post=${entry.id}` }, t('طلبات التواصل')), stop));
 }
 
 function open(item) {
@@ -366,10 +412,21 @@ $('search-toggle').addEventListener('click', () => {
 });
 
 function alertsLabel() {
-    const on = Boolean(pushPrefs());
+    const on = Boolean(pushPrefs()?.road || pushPrefs()?.city);
     $('alerts').classList.toggle('on', on);
     $('alerts').setAttribute('aria-label', t(on ? 'الإشعارات مفعّلة · تعديل' : 'نبّهني بالطلبات القريبة'));
     $('alerts').title = $('alerts').getAttribute('aria-label');
+}
+
+/** يظهر إن كان البوت مربوطاً: التنبيه عبر تلجرام لا يحتاج إضافة للشاشة الرئيسية */
+function telegramLink() {
+    const link = el('a', { class: 'btn block', target: '_blank', rel: 'noopener noreferrer', hidden: true }, icon('send'), t('أو نبّهني عبر تلجرام'));
+    api('/config').then(({ telegram }) => {
+        if (!telegram) return;
+        link.href = `https://t.me/${telegram}`;
+        link.hidden = false;
+    }).catch(() => {});
+    return link;
 }
 
 function alertsDialog() {
@@ -379,9 +436,11 @@ function alertsDialog() {
         body.append(el('p', {}, t(isIos()
             ? 'على الآيفون: اضغط زر المشاركة في المتصفح ثم «إضافة إلى الشاشة الرئيسية»، وافتح فزعة من الأيقونة وفعّل الإشعارات (iOS 16.4 أو أحدث).'
             : 'متصفحك لا يدعم الإشعارات. جرّب كروم أو إيدج أو فايرفوكس.')));
+        body.append(telegramLink());
         return;
     }
-    const prefs = pushPrefs();
+    // اشتراك المحادثات وحده (بلا مسافات) لا يُعد تفعيلاً لتنبيهات القريبين
+    const prefs = pushPrefs()?.road || pushPrefs()?.city ? pushPrefs() : null;
     const option = (name, label, radii, value) => {
         const check = el('input', { type: 'checkbox', name, checked: prefs ? prefs[name] > 0 : true });
         const select = el('select', { 'aria-label': t('مسافة {label}', { label: t(label) }) }, ...radii.map((r) => el('option', { value: r }, t('ضمن {n} كم', { n: r }))));
@@ -425,6 +484,7 @@ function alertsDialog() {
         }
     });
     body.append(...[road.row, city.row,
+        telegramLink(),
         el('p', { class: 'muted small' }, t('نحفظ موقعك الحالي تقريباً (نحو كيلومتر). إذا انتقلت لمكان آخر، افتح هذه النافذة واضغط «حفظ وتحديث موقعي».')),
         save, off].filter(Boolean));
 }
@@ -434,12 +494,17 @@ alertsLabel();
 refreshPush();
 
 // طلبات الطريق تتحدث تلقائياً كل دقيقة
-setInterval(() => {
-    if (isRoad() && state.page === 1 && !document.hidden && !document.querySelector('dialog[open]')) load(false, true);
-}, 60_000);
+setInterval(async () => {
+    if (state.page !== 1 || document.hidden || document.querySelector('dialog[open]')) return;
+    if (own.size) await showMine();
+    if (isRoad() || own.size) load(false, true);
+}, 30_000);
 
 // نبدأ بالمدينة المحفوظة فوراً دون طلب إذن الموقع
 setSection(location.hash === '#road' ? 'road' : 'city');
 useCity();
-showMine();
-openFromHash();
+// بعد معرفة إعلاناتي نعيد العرض لتمييزها، ثم نفتح الإعلان المطلوب بالرابط
+showMine().then(() => {
+    if (own.size) search();
+    openFromHash();
+});
