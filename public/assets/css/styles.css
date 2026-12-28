@@ -98,7 +98,6 @@ textarea { resize: vertical; }
 .price { font-weight: 700; color: var(--brand); font-variant-numeric: tabular-nums; }
 .badge { justify-self: start; padding: 1px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: var(--soft); color: var(--brand); }
 .badge.request { background: light-dark(#fef3c7, #3d2f0c); color: light-dark(#92400e, #fcd34d); }
-.badge.rent { background: light-dark(#e0e7ff, #1e2650); color: light-dark(#3730a3, #c7d2fe); }
 .badge.service { background: light-dark(#fce7f3, #431b30); color: light-dark(#9d174d, #f9a8d4); }
 .empty { grid-column: 1 / -1; text-align: center; padding: 40px 16px; border: 2px dashed var(--line); border-radius: 18px; display: grid; justify-items: center; gap: 10px; }
 
@@ -146,3 +145,20 @@ textarea { resize: vertical; }
     .or { display: none; }
     .where .radius { flex-basis: 100%; }
 }
+
+.sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.sections a { display: grid; justify-items: center; gap: 2px; padding: 16px 10px; border: 2px solid var(--line); border-radius: 18px; background: var(--card); color: var(--text); text-decoration: none; text-align: center; }
+.sections a .icon { width: 30px; height: 30px; color: var(--brand); }
+.sections a strong { font-size: 1.15rem; }
+.sections a span { color: var(--muted); font-size: 0.86rem; }
+.sections a[aria-current="true"] { border-color: var(--brand); background: var(--soft); }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 16px; }
+.actions .btn { flex: 1 1 200px; max-width: 320px; }
+.actions p { flex-basis: 100%; text-align: center; }
+.btn.danger[href], .form .btn.danger { background: #c62828; border-color: #c62828; color: #fff; }
+.banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--brand); background: var(--soft); font-weight: 600; }
+.notice { padding: 12px 14px; border-radius: 12px; background: var(--danger-soft); color: var(--danger); font-weight: 600; }
+.thumb.road { background: var(--danger-soft); color: var(--danger); }
+.badge.road { background: var(--danger-soft); color: var(--danger); }
+.alerts-bar { display: flex; justify-content: center; margin-bottom: 16px; }
+.alert-row { display: grid; gap: 6px; }

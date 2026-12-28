@@ -1,0 +1,69 @@
+// الاشتراك في إشعارات الطلبات القريبة.
+import { api, store } from './ui.js';
+
+export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+export const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const pushPrefs = () => store.get('fazaa:push', null);
+
+const toBytes = (value) => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const sameKey = (buffer, bytes) => buffer && new Uint8Array(buffer).every((byte, i) => byte === bytes[i]);
+
+async function currentSubscription() {
+    if (!pushSupported()) return null;
+    const registration = await navigator.serviceWorker.getRegistration('/');
+    return (await registration?.pushManager.getSubscription()) || null;
+}
+
+/** عنوان اشتراك هذا الجهاز، حتى لا يصله إشعار بطلبه هو */
+export async function ownEndpoint() {
+    try {
+        return (await currentSubscription())?.endpoint || '';
+    } catch {
+        return '';
+    }
+}
+
+async function subscription() {
+    const { pushKey } = await api('/config');
+    const key = toBytes(pushKey);
+    await navigator.serviceWorker.register('/sw.js');
+    const registration = await navigator.serviceWorker.ready;
+    let current = await registration.pushManager.getSubscription();
+    // اشتراك قديم بمفتاح مختلف (مثلاً بعد إعادة إنشاء القاعدة)
+    if (current && !sameKey(current.options.applicationServerKey, key)) {
+        await current.unsubscribe();
+        current = null;
+    }
+    return current || registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+}
+
+async function send(sub, prefs) {
+    await api('/push', { method: 'POST', body: { subscription: sub.toJSON(), ...prefs } });
+    store.set('fazaa:push', prefs);
+}
+
+/** يجب استدعاؤها من ضغطة زر. prefs: { road, city, lat, lng } */
+export async function enablePush(prefs) {
+    if ((await Notification.requestPermission()) !== 'granted') {
+        throw new Error('لم تسمح بالإشعارات. فعّلها من إعدادات المتصفح ثم حاول مرة أخرى.');
+    }
+    await send(await subscription(), prefs);
+}
+
+export async function disablePush() {
+    const current = await currentSubscription();
+    if (current) {
+        await api('/push', { method: 'DELETE', body: { endpoint: current.endpoint } });
+        await current.unsubscribe();
+    }
+    store.set('fazaa:push', null);
+}
+
+/** تجديد الاشتراك بهدوء عند كل زيارة حتى لا ينتهي */
+export async function refreshPush() {
+    const prefs = pushPrefs();
+    if (!prefs || !pushSupported() || Notification.permission !== 'granted') return;
+    try {
+        await send(await subscription(), prefs);
+    } catch { /* نحاول في الزيارة القادمة */ }
+}

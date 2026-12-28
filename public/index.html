@@ -4,13 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>فزعة — الجيران لبعض</title>
-    <meta name="description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر وأجِّر واطلب المساعدة من القريبين منك في مدينتك.">
+    <meta name="description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر من جيرانك، واطلب النجدة في الطريق، مجاناً.">
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#111d1d" media="(prefers-color-scheme: dark)">
     <meta property="og:title" content="فزعة — الجيران لبعض">
-    <meta property="og:description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر وأجِّر واطلب المساعدة من القريبين منك في مدينتك.">
+    <meta property="og:description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر من جيرانك، واطلب النجدة في الطريق، مجاناً.">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     <link rel="preload" href="/assets/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/assets/css/styles.css">
     <script type="module" src="/assets/js/home.js"></script>
@@ -29,7 +30,24 @@
     <main id="main" class="wrap">
         <section class="intro">
             <h1>فزعتك قريبة منك</h1>
-            <p>استعِر، أعِر، أجِّر أو اطلب مساعدة من الناس حولك في مدينتك. مجاناً وبدون تسجيل.</p>
+            <p>ساعد جيرانك واطلب فزعتهم. مجاناً وبدون تسجيل.</p>
+        </section>
+        <nav class="sections" aria-label="أقسام فزعة">
+            <a href="#city" id="tab-city"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#home"/></svg><strong>الجيرة</strong><span>استعِر وأعِر مجاناً</span></a>
+            <a href="#road" id="tab-road"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#locate"/></svg><strong>نَجدة</strong><span>تعطلت في الطريق؟</span></a>
+        </nav>
+        <div class="alerts-bar">
+            <button type="button" class="btn small" id="alerts"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#bell"/></svg><span>نبّهني بالطلبات القريبة</span></button>
+        </div>
+        <div id="mine-active" class="banner" hidden></div>
+        <section id="road-actions" class="actions" hidden>
+            <a class="btn danger" href="/road"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#alert"/></svg>أطلب نجدة الآن</a>
+            <button type="button" class="btn" id="share-location"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#pin"/></svg>أرسل موقعي بواتساب</button>
+            <p class="muted small" id="emergency"></p>
+        </section>
+        <section id="city-actions" class="actions">
+            <a class="btn primary" href="/add?type=request"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#search"/></svg>أحتاج غرض</a>
+            <a class="btn" href="/add?type=lend"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#gift"/></svg>عندي غرض أعيره</a>
         </section>
         <section class="panel" aria-label="البحث">
             <div class="where">
@@ -46,14 +64,14 @@
             </form>
             <div id="kinds" class="chips" role="group" aria-label="نوع الإعلان"></div>
         </section>
-        <h2 class="sr-only">الإعلانات القريبة</h2>
+        <h2 class="sr-only">القريب منك</h2>
         <p id="count" class="muted" aria-live="polite"></p>
         <div id="grid" class="grid"></div>
         <div class="center"><button type="button" class="btn" id="more" hidden>عرض المزيد</button></div>
     </main>
     <footer class="foot">
         <div class="wrap">
-            <p><strong translate="no">فزعة</strong> مجانية بالكامل: بلا رسوم ولا عمولة ولا حسابات.</p>
+            <p><strong translate="no">فزعة</strong> مجانية بالكامل: بلا رسوم ولا مقابل ولا حسابات.</p>
             <p class="muted">المنصة وسيط للتعارف بين الجيران فقط، وليست طرفاً في أي اتفاق ولا تتحمل أي ضياع أو تلف أو تعويض.</p>
             <p><a href="/terms">شروط الاستخدام</a> · <a href="/privacy">الخصوصية</a></p>
         </div>

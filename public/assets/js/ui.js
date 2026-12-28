@@ -1,5 +1,5 @@
 // أدوات الواجهة: طلبات الواجهة البرمجية، بناء العناصر بأمان (نصوص فقط)، والتنبيهات.
-import { COUNTRIES, KINDS } from './shared/data.js';
+import { COUNTRIES, KINDS, EMERGENCY } from './shared/data.js';
 
 export async function api(path, { method = 'GET', body, headers } = {}) {
     let response;
@@ -53,7 +53,7 @@ export function toast(message) {
 export function dialog(label, ...content) {
     const node = el('dialog', { class: 'dialog', 'aria-label': label });
     const close = el('button', { type: 'button', class: 'close', 'aria-label': 'إغلاق', onclick: () => node.close() }, icon('x'));
-    node.append(close, ...content);
+    node.append(close, ...content.filter(Boolean));
     node.addEventListener('click', (event) => { if (event.target === node) node.close(); });
     node.addEventListener('close', () => node.remove());
     document.body.append(node);
@@ -148,12 +148,11 @@ export function nearestCity({ lat, lng }) {
     return best;
 }
 
-const numbers = new Intl.NumberFormat('ar-u-nu-latn', { maximumFractionDigits: 2 });
-export const currencyOf = (code) => COUNTRIES.find((c) => c.code === code)?.currency || '';
+const numbers = new Intl.NumberFormat('ar-u-nu-latn', { maximumFractionDigits: 1 });
 
-export function priceText(item) {
-    if (item.kind === 'rent') return `${numbers.format(item.price)} ${currencyOf(item.country)} / يوم`;
-    return item.kind === 'request' ? 'طلب' : 'مجاناً';
+export function statusText(item) {
+    if (item.kind === 'request') return 'طلب';
+    return item.kind === 'road' ? 'يحتاج نجدة' : 'مجاناً';
 }
 
 export const kindBadge = (kind) => el('span', { class: `badge ${kind}` }, KINDS[kind]);
@@ -163,6 +162,17 @@ export function distanceText(item) {
     // إعلان حُدد بمركز المدينة: المسافة غير دقيقة فلا نعرضها
     if (!item.precise) return 'داخل المدينة';
     return item.distance < 1 ? 'أقل من 1 كم' : `${numbers.format(item.distance)} كم`;
+}
+
+export const emergencyText = (code) => `للحوادث والخطر اتصل بالطوارئ: ${EMERGENCY[code] || '112'}`;
+
+export const mapsLink = ({ lat, lng }) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+
+/** دقائق مضت بصيغة مختصرة */
+export function since(time) {
+    const minutes = Math.max(0, Math.round((Date.now() - time) / 60000));
+    if (minutes < 1) return 'الآن';
+    return minutes < 60 ? `قبل ${minutes} د` : `قبل ${Math.floor(minutes / 60)} س`;
 }
 
 export const placeText = (item) => [item.area, item.city].filter(Boolean).join('، ');
