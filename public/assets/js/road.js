@@ -1,7 +1,7 @@
 // طلب فزعة: موقع دقيق، نوع العطل، ووسيلة تواصل.
 import { ROAD_PROBLEMS } from './shared/data.js';
 import { normalizePhone } from './shared/text.js';
-import { $, api, el, toast, copy, store, countryCity, position, nearestCity, myPosts, confirmAction, emergencyText, mapsLink } from './ui.js';
+import { $, api, el, itemIcon, toast, copy, store, countryCity, position, nearestCity, myPosts, confirmAction, emergencyText, mapsLink } from './ui.js';
 import './tips.js';
 import { ownEndpoint } from './push.js';
 
@@ -14,7 +14,7 @@ let turnstileToken = '';
 let widget;
 
 $('problems').replaceChildren(...Object.entries(ROAD_PROBLEMS).map(([value, label]) => el('label', { class: 'choice' },
-    el('input', { type: 'radio', name: 'problem', value }), el('span', {}, label))));
+    el('input', { type: 'radio', name: 'problem', value }), itemIcon('road', value), el('span', {}, label))));
 
 const place = countryCity($('country'), $('city'), store.get('fazaa:place', null), () => sync());
 function sync() {
@@ -91,14 +91,11 @@ form.addEventListener('submit', async (event) => {
 
 function done({ id, token, notified }) {
     const headers = { 'X-Manage-Token': token };
-    const link = `${location.origin}/#p=${id}`;
-    const text = `أطلب فزعة في الطريق: ${ROAD_PROBLEMS[fields.problem.value]}\nموقعي: ${mapsLink(point)}\n${link}`;
-    $('share-request').href = `https://wa.me/?text=${encodeURIComponent(text)}`;
     $('manage-link').value = `${location.origin}/my#manage=${id}.${token}`;
     form.hidden = true;
     $('notified').textContent = notified
         ? `أرسلنا تنبيهاً إلى ${notified} من القريبين المفعّلين للإشعارات.`
-        : 'لا يوجد قريبون مفعّلون للإشعارات بعد، فأرسل الطلب لقروباتك.';
+        : 'لا يوجد قريبون مفعّلون للإشعارات بعد. طلبك ظاهر لكل من يفتح فزعة بالقرب منك.';
     $('done').hidden = false;
     $('done').focus();
 

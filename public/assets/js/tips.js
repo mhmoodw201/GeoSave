@@ -33,4 +33,4 @@ function addBar() {
 
 addBar();
 // رابط دائم في أسفل الصفحة بعد إغلاق الشريط
-document.querySelector('.foot .wrap')?.append(el('p', {}, link('التعليمات والنصائح')));
+document.querySelector('.foot-links')?.append(link('التعليمات والنصائح'));

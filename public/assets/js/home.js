@@ -1,8 +1,8 @@
 // الرئيسية: تحديد المكان، البحث، عرض التفاصيل، والتواصل.
 import { CATEGORIES, CITY_KINDS, ROAD_PROBLEMS, RADII, ROAD_RADII } from './shared/data.js';
 import {
-    $, api, el, icon, toast, dialog, copy, store, fillSelect, countryCity, position, nearestCity,
-    statusText, kindBadge, distanceText, placeText, emergencyText, mapsLink, since, myPosts,
+    $, api, el, icon, itemIcon, countText, toast, dialog, copy, store, fillSelect, countryCity, position, nearestCity,
+    kindBadge, distanceText, placeText, emergencyText, mapsLink, since, myPosts,
 } from './ui.js';
 import './tips.js';
 import { pushSupported, isIos, pushPrefs, enablePush, disablePush, refreshPush } from './push.js';
@@ -21,10 +21,17 @@ function fillFilters() {
 }
 const place = countryCity($('country'), $('city'), saved, () => useCity());
 
+/** سطر المكان المختصر: المدينة والمسافة */
+function placeLabel() {
+    const where = state.gps ? (state.city ? `موقعي في ${state.city.city}` : 'موقعي الحالي') : $('city').value;
+    $('place-label').textContent = `${where} · ضمن ${$('radius').value} كم`;
+}
+
 function savePlace() {
     store.set('fazaa:place', { country: $('country').value, city: $('city').value });
     store.set('fazaa:radius', { ...store.get('fazaa:radius', {}), [state.section]: $('radius').value });
     $('emergency').textContent = emergencyText($('country').value);
+    placeLabel();
 }
 
 function useCity() {
@@ -32,7 +39,7 @@ function useCity() {
     state.gps = false;
     state.point = { lat: city.lat, lng: city.lng };
     state.city = { country: $('country').value, city: city.name };
-    $('where-status').textContent = `نعرض القريب من وسط ${city.name}. للدقة اضغط «استخدم موقعي».`;
+    $('where-status').textContent = '';
     savePlace();
     search();
 }
@@ -47,7 +54,7 @@ async function useGps() {
         if (near) place.set(near.country, near.city);
         state.city = near && { country: near.country, city: near.city };
         savePlace();
-        $('where-status').textContent = near ? `نعرض القريب من موقعك في ${near.city}.` : 'نعرض القريب من موقعك.';
+        $('where-status').textContent = '';
         search();
     } catch (error) {
         useCity();
@@ -59,11 +66,13 @@ async function useGps() {
 
 function picture(item) {
     const holder = el('div', { class: `thumb ${item.kind}` });
-    const fallback = () => holder.replaceChildren(icon({ road: 'alert', request: 'search', service: 'user' }[item.kind] || 'box'));
+    const fallback = () => holder.replaceChildren(itemIcon(item.kind, item.category));
     if (!item.image) fallback();
     else holder.append(el('img', { src: item.image, alt: '', width: 480, height: 360, loading: 'lazy', onerror: fallback }));
     return holder;
 }
+
+const fact = (name, text) => text && el('span', { class: 'fact' }, icon(name), text);
 
 function card(item) {
     return el('article', { class: 'card' },
@@ -72,8 +81,7 @@ function card(item) {
             el('div', { class: 'card-body' },
                 kindBadge(item.kind),
                 el('h3', {}, item.title),
-                el('p', { class: 'muted small' }, [distanceText(item), placeText(item), since(item.createdAt)].filter(Boolean).join(' · ')),
-                el('p', { class: 'price' }, statusText(item)))));
+                el('p', { class: 'facts' }, fact('pin', [distanceText(item), item.area || item.city].filter(Boolean).join(' · ')), fact('clock', since(item.createdAt))))));
 }
 
 function emptyState(title, text, action) {
@@ -111,7 +119,7 @@ async function load(append = false, quiet = false) {
                 : emptyState('ما فيه إعلانات قريبة', 'وسّع المسافة، أو كن أول من يضيف طلباً في حيّك.',
                     el('a', { class: 'btn primary', href: '/add' }, 'أضف')));
         }
-        $('count').textContent = data.total ? `${data.total} ${isRoad() ? 'طلب' : 'إعلان'} ضمن ${$('radius').value} كم` : '';
+        $('count').textContent = data.total ? countText(data.total, isRoad() ? ['طلب', 'طلبان', 'طلبات', 'طلباً'] : ['إعلان', 'إعلانان', 'إعلانات', 'إعلاناً']) : '';
         more.hidden = !data.hasMore;
     } catch (error) {
         if (request !== state.request || quiet) return;
@@ -239,19 +247,24 @@ function open(item) {
     document.querySelector('dialog[open]')?.close();
     const link = `${location.origin}/#p=${item.id}`;
     const entry = myPosts.all().find((p) => p.id === item.id);
-    const share = el('button', { type: 'button', class: 'btn block' }, 'مشاركة الإعلان');
+    const share = el('button', { type: 'button', class: 'btn block' }, icon('share'), 'مشاركة الإعلان');
     share.addEventListener('click', async () => {
         if (navigator.share) await navigator.share({ title: item.title, url: link }).catch(() => {});
         else copy(link);
     });
+    const category = item.kind !== 'road' && CATEGORIES[item.category];
     const node = dialog(item.title,
         item.image ? picture(item) : null,
         el('div', { class: 'body' },
-            kindBadge(item.kind),
-            el('h2', {}, item.title),
-            el('p', { class: 'price' }, statusText(item)),
+            el('div', { class: 'heading' },
+                item.image ? null : picture(item),
+                el('div', {}, kindBadge(item.kind), el('h2', {}, item.title))),
             item.description && el('p', { class: 'description' }, item.description),
-            el('p', { class: 'muted' }, [item.name, placeText(item), distanceText(item), CATEGORIES[item.category] && item.kind !== 'road' ? CATEGORIES[item.category] : '', since(item.createdAt)].filter(Boolean).join(' · ')),
+            el('p', { class: 'facts wide' },
+                fact('user', item.name),
+                fact('pin', [placeText(item), distanceText(item)].filter(Boolean).join(' · ')),
+                category && el('span', { class: 'fact' }, itemIcon(item.kind, item.category), category),
+                fact('clock', since(item.createdAt))),
             entry ? ownerSection(item, entry, () => node) : contactSection(item),
             share,
             reportSection(item)));
@@ -324,6 +337,12 @@ $('share-location').addEventListener('click', async () => {
     } finally {
         button.disabled = false;
     }
+});
+
+$('where-toggle').addEventListener('click', () => {
+    const open = $('where').hidden;
+    $('where').hidden = !open;
+    $('where-toggle').setAttribute('aria-expanded', String(open));
 });
 
 function alertsLabel() {

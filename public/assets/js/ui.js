@@ -175,6 +175,20 @@ export function since(time) {
     return minutes < 60 ? `قبل ${minutes} د` : `قبل ${Math.floor(minutes / 60)} س`;
 }
 
+const CATEGORY_ICONS = { home: 'kitchen', other: 'box' };
+const PROBLEM_ICONS = { fuel: 'fuel', tire: 'tire', battery: 'battery', stuck: 'stuck', breakdown: 'car', other: 'alert' };
+
+/** أيقونة تدل على التصنيف أو نوع العطل */
+export const itemIcon = (kind, category) => icon(kind === 'road' ? PROBLEM_ICONS[category] || 'alert' : CATEGORY_ICONS[category] || category);
+
+/** صيغة العدد العربية: إعلان واحد، إعلانان، 3 إعلانات، 11 إعلاناً */
+export function countText(n, [one, two, few, many]) {
+    if (n === 1) return `${one} واحد`;
+    if (n === 2) return two;
+    const last = n % 100;
+    return `${n} ${last >= 3 && last <= 10 ? few : last >= 11 ? many : one}`;
+}
+
 export const placeText = (item) => [item.area, item.city].filter(Boolean).join('، ');
 
 export const myPosts = {

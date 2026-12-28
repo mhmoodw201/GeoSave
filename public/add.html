@@ -33,11 +33,11 @@
         <p class="muted">اطلب غرضاً أو اعرضه على جيرانك. يبقى 60 يوماً وتوقفه متى شئت.</p>
         <form id="form" class="panel form" novalidate>
             <p id="error" class="error" role="alert" tabindex="-1" hidden></p>
-            <fieldset><legend>وش تبغى؟</legend><div id="kind-options" class="choices"></div></fieldset>
+            <fieldset><legend>وش تبغى؟</legend><div id="kind-options" class="choices three"></div></fieldset>
             <label>العنوان<input name="title" id="title" required minlength="3" maxlength="80" autocomplete="off" placeholder="مثال: سلم ألمنيوم طويل…"></label>
             <label>التصنيف<select name="category" id="category" required></select></label>
             <label><span>وصف مختصر <span class="muted small">(اختياري)</span></span><textarea name="description" id="description" rows="3" maxlength="600" autocomplete="off" placeholder="الحالة، وقت التوفر، أي شرط…"></textarea></label>
-            <label><span>صورة <span class="muted small">(اختيارية)</span></span><input type="file" id="image" accept="image/*"></label>
+            <div class="field"><span>صورة <span class="muted small">(اختيارية)</span></span><label class="upload"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#camera"/></svg><span id="upload-text">أضف صورة للغرض</span><input type="file" id="image" class="sr-only" accept="image/*"></label></div>
             <img id="preview" class="preview" alt="معاينة الصورة" width="480" height="360" hidden>
             <fieldset><legend>المكان</legend>
                 <div class="row">
@@ -71,7 +71,7 @@
         <div class="wrap">
             <p><strong translate="no">فزعة</strong> مجانية بالكامل: بلا رسوم ولا مقابل ولا حسابات.</p>
             <p class="muted">المنصة وسيط للتعارف بين الجيران فقط، وليست طرفاً في أي اتفاق ولا تتحمل أي ضياع أو تلف أو تعويض.</p>
-            <p><a href="/terms">شروط الاستخدام</a> · <a href="/privacy">الخصوصية</a></p>
+            <p class="foot-links"><a href="/terms">شروط الاستخدام</a><a href="/privacy">الخصوصية</a></p>
         </div>
     </footer>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>

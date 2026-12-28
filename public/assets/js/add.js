@@ -1,7 +1,7 @@
 // إضافة إعلان.
 import { CATEGORIES, CITY_KINDS, LIMITS } from './shared/data.js';
 import { normalizePhone } from './shared/text.js';
-import { $, api, el, toast, copy, store, fillSelect, countryCity, position, nearestCity, myPosts } from './ui.js';
+import { $, api, el, icon, toast, copy, store, fillSelect, countryCity, position, nearestCity, myPosts } from './ui.js';
 import './tips.js';
 import { ownEndpoint } from './push.js';
 
@@ -16,7 +16,7 @@ let widget;
 const wanted = new URLSearchParams(location.search).get('type');
 const initial = Object.prototype.hasOwnProperty.call(CITY_KINDS, wanted || '') ? wanted : 'request';
 $('kind-options').replaceChildren(...Object.entries(CITY_KINDS).map(([value, label]) => el('label', { class: 'choice' },
-    el('input', { type: 'radio', name: 'kind', value, checked: value === initial }), el('span', {}, label))));
+    el('input', { type: 'radio', name: 'kind', value, checked: value === initial }), icon({ request: 'search', lend: 'gift', service: 'repair' }[value]), el('span', {}, label))));
 fillSelect($('category'), [['', 'اختر…'], ...Object.entries(CATEGORIES)]);
 
 const sync = () => {
@@ -74,6 +74,7 @@ $('image').addEventListener('change', async () => {
     const file = $('image').files[0];
     picture = '';
     $('preview').hidden = true;
+    $('upload-text').textContent = file ? 'تغيير الصورة' : 'أضف صورة للغرض';
     if (!file) return;
     try {
         const url = await compress(file);
@@ -82,6 +83,7 @@ $('image').addEventListener('change', async () => {
         $('preview').hidden = false;
     } catch {
         $('image').value = '';
+        $('upload-text').textContent = 'أضف صورة للغرض';
         toast('تعذرت قراءة الصورة. جرّب صورة أخرى بصيغة JPG أو PNG.');
     }
 });
