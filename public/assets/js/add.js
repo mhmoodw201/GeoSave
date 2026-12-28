@@ -2,6 +2,7 @@
 import { CATEGORIES, CITY_KINDS, LIMITS } from './shared/data.js';
 import { normalizePhone } from './shared/text.js';
 import { $, api, el, toast, copy, store, fillSelect, countryCity, position, nearestCity, myPosts } from './ui.js';
+import './tips.js';
 import { ownEndpoint } from './push.js';
 
 const form = $('form');

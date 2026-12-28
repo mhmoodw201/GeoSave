@@ -9,6 +9,9 @@ import http from 'node:http';
 import { createECDH, randomBytes, createPublicKey, verify } from 'node:crypto';
 import * as ece from 'http_ece';
 import { normalizePhone, searchable } from '../public/assets/js/shared/text.js';
+import { contentProblem } from '../lib/moderation.js';
+import { cleanJpeg, cleanWebp } from '../lib/image.js';
+import { networkOf } from '../lib/db.js';
 
 const PORT = 8799;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -65,10 +68,13 @@ async function call(url, { method = 'GET', body, headers = {}, from = ip(), raw 
     return { status: response.status, headers: response.headers, data: type.includes('json') ? await response.json() : await response.arrayBuffer() };
 }
 
-const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 0xff, 0xd9]).toString('base64');
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xd9]).toString('base64');
+// لكل إعلان رقم مختلف حتى لا يصطدم بحد الإعلانات لكل رقم
+let phones = 0;
+const nextPhone = () => `05${String(10_000_000 + ++phones)}`;
 const sample = (extra = {}) => ({
     kind: 'lend', category: 'tools', title: 'سُلَّم ألمنيوم طويل', description: 'للإعارة', country: 'SA', city: 'الرياض', area: 'النرجس',
-    lat: 24.71361234, lng: 46.67531234, precise: true, name: 'أبو محمد', phone: '٠٥١٢٣٤٥٦٧٨', whatsapp: true, call: true, acceptTerms: true, ...extra,
+    lat: 24.71361234, lng: 46.67531234, precise: true, name: 'أبو محمد', phone: nextPhone(), whatsapp: true, call: true, acceptTerms: true, ...extra,
 });
 const create = (extra, options) => call('/posts', { method: 'POST', body: sample(extra), ...options });
 const searchAt = (query = '') => call(`/posts?lat=24.714&lng=46.675&radius=5${query}`);
@@ -83,7 +89,7 @@ test('phone and Arabic text normalization', () => {
 });
 
 test('create, search by distance, hide phone until requested', async () => {
-    const made = await create({ image: JPEG });
+    const made = await create({ image: JPEG, phone: '٠٥١٢٣٤٥٦٧٨' });
     assert.equal(made.status, 201, JSON.stringify(made.data));
     assert.match(made.data.token, /^[0-9a-f]{64}$/);
 
@@ -157,19 +163,19 @@ test('only the management token can renew or delete', async () => {
     assert.equal((await call(url)).status, 404);
 });
 
-test('five different reporters hide a post; admin can restore or delete', async () => {
+test('three different reporters hide a city post; admin can restore or delete', async () => {
     const { data } = await create({ title: 'إعلان مشبوه' });
     const report = (from) => call(`/posts/${data.id}/report`, { method: 'POST', body: { reason: 'احتيال' }, from });
     for (let i = 0; i < 6; i++) assert.equal((await report('10.9.9.9')).status, 200);
     assert.equal((await call(`/posts/${data.id}`)).status, 200, 'one reporter counts once');
-    for (let i = 0; i < 4; i++) await report();
+    for (let i = 0; i < 2; i++) await report();
     assert.equal((await call(`/posts/${data.id}`)).status, 404);
 
     const auth = { Authorization: `Bearer ${ADMIN}` };
     assert.equal((await call('/admin/reports')).status, 403);
     assert.equal((await call('/admin/reports', { headers: { Authorization: 'Bearer wrong' } })).status, 403);
     const list = await call('/admin/reports', { headers: auth });
-    assert.equal(list.data.items.find((p) => p.id === data.id).reports, 5);
+    assert.equal(list.data.items.find((p) => p.id === data.id).reports, 3);
     assert.equal((await call(`/admin/posts/${data.id}/restore`, { method: 'POST', headers: auth })).status, 200);
     assert.equal((await call(`/posts/${data.id}`)).status, 200);
     assert.equal((await call(`/admin/posts/${data.id}`, { method: 'DELETE', headers: auth })).status, 200);
@@ -201,7 +207,7 @@ test('pages are served with security headers', async () => {
 
 const road = (extra = {}) => ({
     kind: 'road', category: 'tire', country: 'SA', city: '', lat: 25.123456, lng: 45.654321, precise: true,
-    name: 'سالم', phone: '0512345678', whatsapp: true, call: true, acceptTerms: true, ...extra,
+    name: 'سالم', phone: nextPhone(), whatsapp: true, call: true, acceptTerms: true, ...extra,
 });
 
 test('road help: exact location only with contact, separate from the city section, expires in hours', async () => {
@@ -301,10 +307,10 @@ test('push: nearby subscribers get a signed, encrypted message without private d
     assert.equal(message.headers['content-encoding'], 'aes128gcm');
     assert.equal(message.headers.urgency, 'high');
     const data = JSON.parse(ece.decrypt(message.body, { version: 'aes128gcm', privateKey: near.ecdh, authSecret: near.auth.toString('base64url') }));
-    assert.equal(data.title, 'نَجدة قريبة: بنشر أو كفر');
+    assert.equal(data.title, 'فزعة قريبة: بنشر أو كفر');
     assert.equal(data.body, 'على بعد نحو 1 كم منك');
     assert.equal(data.url, `/#p=${made.data.id}`);
-    assert.ok(!JSON.stringify(data).includes('966512345678'));
+    assert.ok(!/\d{9}/.test(data.title + data.body));
 
     // توقيع VAPID صحيح ويطابق المفتاح العام المعلن
     const { pushKey } = (await call('/config')).data;
@@ -336,4 +342,103 @@ test('push: city requests notify neighbours, offers do not, and one poster canno
     const counts = [];
     for (let i = 0; i < 4; i++) counts.push((await create({ ...at, kind: 'request', title: `أحتاج سلم ${i}` }, { from })).data.notified);
     assert.deepEqual(counts, [1, 1, 1, 0]);
+});
+
+// ---- الحماية ----
+test('content filter blocks links, phone numbers and banned goods without blocking normal tools', () => {
+    const bad = ['ادخل www.win.com', 'رابط https://x.y', 'تابعني t.me/abc', 'كلمني ٠٥٠ ١٢٣ ٤٥٦٧', 'call +966-50-123-4567', 'للتواصل 0501234567',
+        'عندي مخدرات', 'والمخدراااات', 'سلاح للإعارة', 'أسلحه', 'سداد القروض', 'تسديد قروض', 'ربح سريع ومضمون', 'خَمْر'];
+    for (const text of bad) assert.ok(contentProblem(text), text);
+    const good = ['مسدس دهان', 'رشاش ماء للحديقة', 'ماكينة قص الحشيش', 'كرسي مساج طبي', 'كاميرا EOS 250D', 'خيمة 4×6 لـ 12 شخص',
+        'كيلو 120 طريق الدمام', 'سلم 3.5 متر', 'خمسة كراسي', 'سلاسل للسيارة', 'عربة أطفال'];
+    for (const text of good) assert.equal(contentProblem(text), null, text);
+});
+
+test('harmful content is refused by the API in any field', async () => {
+    for (const extra of [{ title: 'سداد قروض' }, { description: 'زورونا www.spam.com' }, { name: '0501234567' }, { area: 'porn' }]) {
+        assert.equal((await create(extra)).status, 400, JSON.stringify(extra));
+    }
+});
+
+test('metadata is stripped from images on the server', async () => {
+    const exif = Buffer.from('Exif\0\0GPS-SECRET-LOCATION');
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0, exif.length + 2]), exif, Buffer.from([0xff, 0xda, 0, 2, 1, 2, 0xff, 0xd9]), Buffer.from('TRAILING-SECRET')]);
+    const cleaned = Buffer.from(cleanJpeg(new Uint8Array(jpeg)));
+    assert.ok(!cleaned.includes('SECRET'));
+    assert.deepEqual([...cleaned], [0xff, 0xd8, 0xff, 0xda, 0, 2, 1, 2, 0xff, 0xd9]);
+    assert.equal(cleanJpeg(new Uint8Array([0xff, 0xd8, 1, 2, 3])), null);
+
+    const chunk = (name, data) => Buffer.concat([Buffer.from(name), Buffer.from(Uint32Array.of(data.length).buffer), data, Buffer.alloc(data.length % 2)]);
+    const body = Buffer.concat([chunk('VP8X', Buffer.from([0x0c, 0, 0, 0, 0, 0, 0, 0, 0, 0])), chunk('VP8 ', Buffer.from([1, 2, 3, 4])), chunk('EXIF', Buffer.from('GPS-SECRET'))]);
+    const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.from(Uint32Array.of(body.length + 4).buffer), Buffer.from('WEBP'), body]);
+    const out = Buffer.from(cleanWebp(new Uint8Array(webp)));
+    assert.ok(!out.includes('SECRET'));
+    assert.equal(out.readUInt32LE(4), out.length - 8);
+    assert.equal(out[20], 0);
+
+    const made = await create({ image: jpeg.toString('base64') });
+    assert.equal(made.status, 201, JSON.stringify(made.data));
+    const served = Buffer.from((await call(`/posts/${made.data.id}/image`)).data);
+    assert.ok(!served.includes('SECRET'));
+});
+
+test('IPv6 addresses are limited per /64 network', async () => {
+    assert.equal(networkOf('2001:db8:1:2:aaaa::1'), networkOf('2001:0db8:0001:0002:ffff:ffff:ffff:ffff'));
+    assert.notEqual(networkOf('2001:db8:1:2::1'), networkOf('2001:db8:1:3::1'));
+    assert.equal(networkOf('2001:db8::1'), '2001:db8:0:0');
+    assert.equal(networkOf('1.2.3.4'), '1.2.3.4');
+    let last;
+    for (let i = 0; i < 11; i++) last = await create({ title: `غرض ${i} للإعارة` }, { from: `2001:db8:9:9::${i + 1}` });
+    assert.equal(last.status, 429);
+});
+
+test('one phone number cannot flood or duplicate posts', async () => {
+    const phone = '0577700001';
+    assert.equal((await create({ phone, title: 'كرسي للإعارة' })).status, 201);
+    assert.equal((await create({ phone, title: 'كُرسي للإعاره' })).status, 409);
+    for (let i = 0; i < 9; i++) assert.equal((await create({ phone, title: `غرض رقم ${i}` })).status, 201);
+    assert.equal((await create({ phone, title: 'غرض زائد' })).status, 429);
+    const help = () => call('/posts', { method: 'POST', body: road({ phone }) });
+    assert.equal((await help()).status, 201);
+    assert.equal((await help()).status, 201);
+    assert.equal((await help()).status, 429);
+});
+
+test('admin can block a phone number, which removes its posts', async () => {
+    const phone = '0588800001';
+    const first = await create({ phone, title: 'إعلان أول' });
+    await create({ phone, title: 'إعلان ثاني' });
+    const url = `/admin/posts/${first.data.id}/block`;
+    assert.equal((await call(url, { method: 'POST' })).status, 403);
+    assert.equal((await call(url, { method: 'POST', headers: { Authorization: `Bearer ${ADMIN}` } })).status, 200);
+    assert.equal((await call(`/posts/${first.data.id}`)).status, 404);
+    assert.equal((await create({ phone, title: 'محاولة جديدة' })).status, 403);
+});
+
+test('exact road locations cannot be harvested', async () => {
+    const posts = [];
+    for (let i = 0; i < 11; i++) posts.push((await call('/posts', { method: 'POST', body: road({ lat: 20, lng: 40 }) })).data.id);
+    const statuses = [];
+    for (const id of posts) statuses.push((await call(`/posts/${id}/contact`, { method: 'POST', from: '10.5.5.5' })).status);
+    assert.equal(statuses.filter((s) => s === 200).length, 10);
+    assert.equal(statuses.at(-1), 429);
+    // سقف لكل طلب مهما تعدد الزوار
+    let last;
+    for (let i = 0; i < 31; i++) last = await call(`/posts/${posts.at(-1)}/contact`, { method: 'POST' });
+    assert.equal(last.status, 429);
+});
+
+test('one network cannot fill the notification list with fake devices', async () => {
+    const statuses = [];
+    for (let i = 0; i < 6; i++) statuses.push((await call('/push', { method: 'POST', body: subscriber(`bot-${i}`, -10, -10).body, from: '10.4.4.4' })).status);
+    assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429]);
+});
+
+test('hardening headers on pages', async () => {
+    const res = await fetch(`${BASE}/`);
+    assert.equal(res.headers.get('x-frame-options'), 'DENY');
+    assert.equal(res.headers.get('cross-origin-opener-policy'), 'same-origin');
+    assert.match(res.headers.get('content-security-policy'), /style-src 'self'/);
+    assert.match((await fetch(`${BASE}/admin`)).headers.get('x-robots-tag'), /noindex/);
+    assert.match(await (await fetch(`${BASE}/robots.txt`)).text(), /Disallow: \/admin/);
 });

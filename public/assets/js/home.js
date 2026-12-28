@@ -4,6 +4,7 @@ import {
     $, api, el, icon, toast, dialog, copy, store, fillSelect, countryCity, position, nearestCity,
     statusText, kindBadge, distanceText, placeText, emergencyText, mapsLink, since, myPosts,
 } from './ui.js';
+import './tips.js';
 import { pushSupported, isIos, pushPrefs, enablePush, disablePush, refreshPush } from './push.js';
 
 const grid = $('grid');
@@ -179,7 +180,7 @@ function reportSection(item) {
 
 /** زر الإيقاف لصاحب الطلب بدل زر التواصل */
 function ownerSection(item, entry, node) {
-    const stop = el('button', { type: 'button', class: 'btn primary block' }, item.kind === 'road' ? 'وصلت النجدة، أوقف الطلب' : 'أوقف الطلب');
+    const stop = el('button', { type: 'button', class: 'btn primary block' }, item.kind === 'road' ? 'وصلت الفزعة، أوقف الطلب' : 'أوقف الطلب');
     stop.addEventListener('click', async () => {
         stop.disabled = true;
         const headers = { 'X-Manage-Token': entry.token };
@@ -217,7 +218,7 @@ async function showMine() {
     banner.hidden = !active.length;
     if (!active.length) return;
     const [{ entry, item }] = active;
-    const stop = el('button', { type: 'button', class: 'btn primary small' }, 'وصلت النجدة');
+    const stop = el('button', { type: 'button', class: 'btn primary small' }, 'وصلت الفزعة');
     stop.addEventListener('click', async () => {
         stop.disabled = true;
         try {
@@ -345,7 +346,7 @@ function alertsDialog() {
         select.value = String(prefs?.[name] || value);
         return { row: el('div', { class: 'alert-row' }, el('label', { class: 'check' }, check, el('span', {}, label)), select), check, select };
     };
-    const road = option('road', 'طلبات النَّجدة في الطريق', [10, 25, 50, 100], 25);
+    const road = option('road', 'طلبات الفزعة في الطريق', [10, 25, 50, 100], 25);
     const city = option('city', 'طلبات جيراني', [1, 3, 5, 10], 3);
     const save = el('button', { type: 'button', class: 'btn primary block' }, prefs ? 'حفظ وتحديث موقعي' : 'تفعيل الإشعارات');
     save.addEventListener('click', async () => {
