@@ -44,7 +44,7 @@ before(async () => {
     const env = { ...process.env };
     for (const name of ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy']) delete env[name];
     server = spawn('npx', ['wrangler', 'pages', 'dev', 'public', '--d1', 'DB', '--compatibility-date=2025-09-01',
-        '--binding', `ADMIN_TOKEN=${ADMIN}`, '--binding', `PUSH_TEST_HOSTS=127.0.0.1:${PUSH_PORT}`, '--binding', 'GEO_TEST=1',
+        '--binding', `ADMIN_TOKEN=${ADMIN}`, '--binding', `PUSH_TEST_HOSTS=127.0.0.1:${PUSH_PORT}`, '--binding', 'GEO_TEST=1', '--binding', 'RESEND_API_KEY=re_test', '--binding', 'FEEDBACK_EMAIL=owner@example.com', '--binding', `RESEND_API=http://127.0.0.1:${PUSH_PORT}`,
         '--binding', 'TELEGRAM_BOT_TOKEN=123:test', '--binding', `TELEGRAM_WEBHOOK_SECRET=${SECRET}`, '--binding', `TELEGRAM_API=http://127.0.0.1:${PUSH_PORT}`,
         '--port', String(PORT), '--persist-to', dir], { stdio: 'ignore', detached: true, env });
     for (let i = 0; i < 120; i++) {
@@ -80,7 +80,7 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xd9]).toStr
 let phones = 0;
 const nextPhone = () => `05${String(10_000_000 + ++phones)}`;
 const sample = (extra = {}) => ({
-    kind: 'lend', category: 'tools', title: 'سُلَّم ألمنيوم طويل', description: 'للإعارة', country: 'SA', city: 'الرياض', area: 'النرجس',
+    kind: 'lend', category: 'tools', title: 'سُلَّم ألمنيوم طويل', description: 'للإعارة', country: 'SA', city: 'الرياض', area: 'النرجس', phoneCountry: 'SA',
     lat: 24.71361234, lng: 46.67531234, precise: true, name: 'أبو محمد', phone: nextPhone(), whatsapp: true, call: true, acceptTerms: true, ...extra,
 });
 const create = (extra, options) => call('/posts', { method: 'POST', body: sample(extra), ...options });
@@ -126,6 +126,23 @@ test('create, search by distance, hide phone until requested', async () => {
     assert.equal(far.data.items.length, 0);
 });
 
+test('the platform works worldwide: any country code, far from the known cities', async () => {
+    assert.equal(normalizePhone('0412 345 678', '61'), '61412345678');
+    assert.equal(normalizePhone('9123456789', '91'), '919123456789');
+    assert.equal(normalizePhone('919123456789', '91'), '919123456789');
+    assert.equal(normalizePhone('(415) 555-1234', '1'), '14155551234');
+    const sydney = { lat: -33.87, lng: 151.21, phone: '0412345678' };
+    assert.equal((await create({ ...sydney, phoneCountry: undefined })).status, 400);
+    const made = await create({ ...sydney, phoneCountry: 'AU', title: 'دراجة في سيدني' }, { });
+    assert.equal(made.status, 201, JSON.stringify(made.data));
+    const owner = await call(`/posts/${made.data.id}`, { headers: { 'X-Manage-Token': made.data.token } });
+    assert.deepEqual([owner.data.item.phone, owner.data.item.country, owner.data.item.city], ['61412345678', 'AU', '']);
+    // الاتصال من أستراليا نفسها مقبول ولو بعيداً عن مزوده
+    const perth = await call('/posts', { method: 'POST', body: { ...sample(), lat: -31.95, lng: 115.86, phone: '0412345679', phoneCountry: 'AU' }, headers: { 'X-Test-Geo': '-33.87,151.21,AU' } });
+    assert.equal(perth.status, 201, JSON.stringify(perth.data));
+    assert.deepEqual((await call('/where', { headers: { 'X-Test-Geo': '-33.87,151.21,AU' } })).data, { country: 'AU' });
+});
+
 test('location is required, and country and city come from it, not from the form', async () => {
     assert.equal((await create({ precise: false })).status, 400);
     assert.equal((await create({ lat: undefined, lng: undefined })).status, 400);
@@ -167,6 +184,10 @@ test('blocks cross-site writes', async () => {
 
 test('only the management token can renew or delete', async () => {
     const { data } = await create({ title: 'خيمة للإعارة' });
+    const threeDays = () => Date.now() + 3 * 86_400_000 + 1000;
+    assert.ok(data.expiresAt <= threeDays() && data.expiresAt > Date.now() + 2 * 86_400_000);
+    const renewed = await call(`/posts/${data.id}/renew`, { method: 'POST', headers: { 'X-Manage-Token': data.token } });
+    assert.ok(renewed.data.expiresAt <= threeDays(), 'renewal never goes beyond three days');
     const url = `/posts/${data.id}`;
     assert.equal((await call(url, { method: 'DELETE' })).status, 403);
     assert.equal((await call(url, { method: 'DELETE', headers: { 'X-Manage-Token': 'a'.repeat(64) } })).status, 403);
@@ -218,7 +239,7 @@ test('pages are served with security headers', async () => {
 });
 
 const road = (extra = {}) => ({
-    kind: 'road', category: 'tire', country: 'SA', city: '', lat: 25.123456, lng: 45.654321, precise: true,
+    kind: 'road', category: 'tire', country: 'SA', city: '', phoneCountry: 'SA', lat: 25.123456, lng: 45.654321, precise: true,
     name: 'سالم', phone: nextPhone(), whatsapp: true, call: true, acceptTerms: true, ...extra,
 });
 
@@ -558,6 +579,36 @@ test('telegram webhook: secret required, location subscribes, nearby requests ar
     await settle(1);
     assert.ok(pushed.some((p) => p.url.endsWith('/sendMessage') && p.body.toString().includes('طلب تواصل')));
     assert.equal((await hook(message({ text: '/stop' }))).status, 200);
+});
+
+test('feedback is stored, emailed safely, limited, and only the admin reads it', async () => {
+    const send = (extra = {}, from = '10.1.1.1') => call('/feedback', { method: 'POST', body: { kind: 'idea', message: 'أضيفوا <b>خريطة</b> للطلبات', name: 'سعد', reply: 'saad@example.com', ...extra }, from });
+    pushed = [];
+    assert.equal((await send({ kind: 'spam' })).status, 400);
+    assert.equal((await send({ message: 'قصير' })).status, 400);
+    const trapped = await send({ website: 'http://bot' });
+    assert.equal(trapped.status, 201);
+    const made = await send();
+    assert.equal(made.status, 201);
+    assert.ok(!JSON.stringify(made.data).includes('owner@'), 'the address never reaches the browser');
+    await settle(1);
+    const mails = pushed.filter((p) => p.url === '/emails').map((p) => JSON.parse(p.body.toString()));
+    assert.equal(mails.length, 1);
+    assert.deepEqual(mails[0].to, ['owner@example.com']);
+    assert.equal(mails[0].reply_to, 'saad@example.com');
+    assert.ok(mails[0].html.includes('&#60;b&#62;') && !mails[0].html.includes('<b>'), 'user text is escaped');
+
+    assert.equal((await call('/admin/feedback')).status, 403);
+    const auth = { Authorization: `Bearer ${ADMIN}` };
+    const { items } = (await call('/admin/feedback', { headers: auth })).data;
+    assert.equal(items.length, 1);
+    assert.equal(items[0].sent, 1);
+    assert.equal((await call(`/admin/feedback/${items[0].id}`, { method: 'DELETE', headers: auth })).status, 200);
+    assert.equal((await call('/admin/feedback', { headers: auth })).data.items.length, 0);
+
+    const statuses = [];
+    for (let i = 0; i < 4; i++) statuses.push((await send({}, '10.1.1.2')).status);
+    assert.deepEqual(statuses, [201, 201, 201, 429]);
 });
 
 test('one network cannot fill the notification list with fake devices', async () => {

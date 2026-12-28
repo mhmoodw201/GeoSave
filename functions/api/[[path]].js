@@ -6,7 +6,8 @@ import { parsePost, number } from '../../lib/validate.js';
 import { CITY_KINDS, CATEGORIES, ROAD_PROBLEMS, ROAD_HOURS, EXPIRY_DAYS } from '../../public/assets/js/shared/data.js';
 import { searchable } from '../../public/assets/js/shared/text.js';
 import { vapidKeys, subscribe, unsubscribe, recipients, notify, cleanupSubs } from '../../lib/push.js';
-import { kilometers, locationMismatch } from '../../lib/geo.js';
+import { kilometers, locationMismatch, connection } from '../../lib/geo.js';
+import { createFeedback } from '../../lib/feedback.js';
 import { createRequest, listRequests, thread, removePosts, subId } from '../../lib/chat.js';
 import { webhook, setup, botName, linkFor, notifyNearby } from '../../lib/telegram.js';
 
@@ -120,8 +121,11 @@ async function create(db, env, request, context) {
     if (body.website) throw new HttpError(400, 'تعذر نشر الإعلان.');
     await verifyHuman(env, request, body.turnstile);
     const post = parsePost(body);
+    const known = post.country;
+    // بعيداً عن المدن المعروفة تُؤخذ الدولة من الاتصال، ثم من مفتاح الرقم
+    post.country = known || connection(env, request)?.country || String(body.phoneCountry || '').slice(0, 2);
     // طلب الطريق لا نحجبه: من تعطل قد يكون متجولاً (التجوال يظهر اتصاله من دولته)
-    if (post.kind !== 'road' && locationMismatch(env, request, post.lat, post.lng, post.country)) {
+    if (post.kind !== 'road' && locationMismatch(env, request, post.lat, post.lng, known)) {
         throw new HttpError(403, 'موقعك لا يطابق اتصالك بالإنترنت. أوقف VPN ثم أعد تحديد موقعك.');
     }
 
@@ -206,6 +210,9 @@ async function route(context) {
         else await unsubscribe(db, body);
         return json({ ok: true });
     }
+    if (path === '/feedback' && method === 'POST') return createFeedback(context);
+    // دولة الاتصال لاختيار مفتاح الرقم ورقم الطوارئ خارج المدن المعروفة
+    if (path === '/where' && method === 'GET') return json({ country: connection(env, request)?.country || '' });
     if (path === '/posts' && method === 'GET') return search(db, url);
     if (path === '/posts' && method === 'POST') return create(db, env, request, context);
 
@@ -316,6 +323,17 @@ async function route(context) {
     }
 
     // الإشراف
+    if (path === '/admin/feedback' && method === 'GET') {
+        await requireAdmin(db, env, request);
+        const { results } = await db.prepare('SELECT id, kind, message, name, reply, sent, created_at AS createdAt FROM feedback ORDER BY created_at DESC LIMIT 100').all();
+        return json({ items: results });
+    }
+    const note = path.match(/^\/admin\/feedback\/([0-9a-f-]{36})$/);
+    if (note && method === 'DELETE') {
+        await requireAdmin(db, env, request);
+        await db.prepare('DELETE FROM feedback WHERE id = ?').bind(note[1]).run();
+        return json({ ok: true });
+    }
     if (path === '/admin/reports' && method === 'GET') {
         await requireAdmin(db, env, request);
         const { results } = await db.prepare(

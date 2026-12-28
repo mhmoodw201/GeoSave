@@ -7,6 +7,8 @@ import {
 import { lang } from './i18n.js';
 import { createKeys, saveKeys } from './crypto.js';
 import './tips.js';
+import { detectCountry } from './country.js';
+import { isLive, liveChoice, setLive, onMove, located } from './live.js';
 import { pushSupported, isIos, pushPrefs, enablePush, disablePush, refreshPush, ownEndpoint } from './push.js';
 
 const grid = $('grid');
@@ -34,18 +36,44 @@ function saveRadius() {
     placeLabel();
 }
 
+function use(point) {
+    state.point = point;
+    const near = nearestCity(point);
+    state.city = near && { country: near.country, city: near.city };
+    detectCountry(point).then((country) => { $('emergency').textContent = emergencyText(country); });
+    $('where-status').textContent = locatedText(point);
+    placeLabel();
+}
+
+/** الموافقة تُطلب مرة واحدة، ويمكن تغييرها من لوحة المكان */
+function askLive() {
+    $('live-ask').hidden = liveChoice() !== null;
+    $('live').checked = isLive();
+    $('where-toggle').classList.toggle('live', isLive());
+}
+
+function chooseLive(on) {
+    setLive(on);
+    askLive();
+    toast(t(on ? 'سنحدّث موقعك أثناء تنقلك' : 'أوقفنا التحديث التلقائي'));
+}
+
+/** انتقل المستخدم: نحدّث النتائج دون أن نقطع ما يقرؤه */
+onMove((point) => {
+    use(point);
+    if (state.page === 1) load(false, true);
+});
+
 /** لا قوائم مدن: القريب يُحسب من موقع الجهاز فقط */
 async function locate() {
     $('use-gps').disabled = true;
     if (!state.point) grid.replaceChildren(emptyState(t('جارٍ تحديد موقعك…'), t('اسمح بالوصول للموقع لنعرض القريب منك.')));
     try {
-        state.point = await position();
-        const near = nearestCity(state.point);
-        state.city = near && { country: near.country, city: near.city };
-        $('emergency').textContent = emergencyText(nearestCity(state.point, Infinity).country);
-        $('where-status').textContent = locatedText(state.point);
-        placeLabel();
+        const point = await position();
+        located(point);
+        use(point);
         search();
+        askLive();
     } catch (error) {
         $('where-status').textContent = '';
         if (state.point) toast(error.message);
@@ -392,6 +420,9 @@ form.elements.category.addEventListener('change', search);
 form.addEventListener('submit', (event) => { event.preventDefault(); clearTimeout(typing); search(); });
 $('radius').addEventListener('change', () => { saveRadius(); search(); });
 $('use-gps').addEventListener('click', locate);
+$('live').addEventListener('change', () => chooseLive($('live').checked));
+$('live-yes').addEventListener('click', () => chooseLive(true));
+$('live-no').addEventListener('click', () => chooseLive(false));
 more.addEventListener('click', () => { state.page += 1; load(true); });
 function setSection(section) {
     state.section = section;

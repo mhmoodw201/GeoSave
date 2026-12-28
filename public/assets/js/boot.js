@@ -6,7 +6,9 @@
     }
     var theme = get('fazaa:theme');
     if (theme === 'light' || theme === 'dark') root.setAttribute('data-theme', theme);
-    if (get('fazaa:lang') === 'en') {
+    var saved = get('fazaa:lang');
+    // بلا اختيار محفوظ: العربية لمن لغة جهازه عربية، والإنجليزية لغيره
+    if (saved === 'en' || (saved !== 'ar' && !/^ar\b/i.test(navigator.language || 'ar'))) {
         root.lang = 'en';
         root.dir = 'ltr';
         root.className += ' pending';

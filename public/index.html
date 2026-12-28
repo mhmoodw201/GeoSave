@@ -43,13 +43,15 @@
             <p class="muted small center-text" id="emergency"></p>
         </div>
         <div class="toolbar" role="group" aria-label="أدوات البحث">
-            <button type="button" class="place" id="where-toggle" aria-expanded="false" aria-controls="where-panel" title="الموقع والمسافة"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#pin"/></svg><span id="place-label"></span><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#down"/></svg></button>
+            <button type="button" class="place" id="where-toggle" aria-expanded="false" aria-controls="where-panel" title="الموقع والمسافة"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#pin"/></svg><span id="place-label"></span><span id="count" class="place-count" aria-live="polite"></span><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#down"/></svg></button>
             <button type="button" class="tool" id="search-toggle" aria-expanded="false" aria-controls="search-panel" aria-label="بحث وتصفية" title="بحث وتصفية"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#search"/></svg></button>
         </div>
         <section id="where-panel" class="panel" hidden>
             <div class="where">
                 <label>المسافة<select id="radius" name="radius"></select></label>
             </div>
+            <label class="switch"><span>تحديث موقعي تلقائياً أثناء التنقل<small>يعمل ما دامت المنصة مفتوحة، وتوقفه متى شئت.</small></span><input type="checkbox" role="switch" id="live"></label>
+            <p id="where-status" class="muted small" aria-live="polite"></p>
             <button type="button" class="btn small" id="use-gps"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#locate"/></svg>حدد موقعي بدقة</button>
         </section>
         <section id="search-panel" class="panel" hidden>
@@ -59,9 +61,11 @@
             </form>
             <div id="kinds" class="chips" role="group" aria-label="نوع الإعلان"></div>
         </section>
-        <p id="where-status" class="muted small" aria-live="polite"></p>
+        <div id="live-ask" class="live-ask" hidden>
+            <p><strong>نحدّث موقعك تلقائياً أثناء تنقلك؟</strong> ليظهر لك القريب منك أينما كنت.</p>
+            <div class="row-actions"><button type="button" class="btn primary small" id="live-yes">نعم، حدّثه</button><button type="button" class="btn small" id="live-no">لا، شكراً</button></div>
+        </div>
         <h2 class="sr-only">القريب منك</h2>
-        <p id="count" class="muted small" aria-live="polite"></p>
         <div id="grid" class="grid"></div>
         <div class="center"><button type="button" class="btn" id="more" hidden>عرض المزيد</button></div>
     </main>

@@ -37,11 +37,35 @@ function row(item) {
             action('حظر الرقم', 'danger', `/admin/posts/${item.id}/block`, 'POST', 'تحظر هذا الرقم وتحذف كل إعلاناته؟')));
 }
 
+async function loadFeedback() {
+    const { items } = await api('/admin/feedback', { headers });
+    const names = { idea: 'اقتراح', problem: 'مشكلة', thanks: 'شكر' };
+    $('feedback-section').hidden = false;
+    $('feedback-list').replaceChildren(...(items.length ? items.map((item) => {
+        const remove = el('button', { type: 'button', class: 'btn small danger' }, t('حذف'));
+        remove.addEventListener('click', async () => {
+            if (!(await confirmAction(t('تحذف الرسالة؟'), t('حذف')))) return;
+            try {
+                await api(`/admin/feedback/${item.id}`, { method: 'DELETE', headers });
+                await loadFeedback();
+            } catch (error) {
+                toast(error.message);
+            }
+        });
+        return el('article', { class: 'panel' },
+            el('p', { class: 'small' }, el('strong', {}, t(names[item.kind])), ` · ${new Date(item.createdAt).toLocaleString()}${item.sent ? ` · ${t('أُرسلت للبريد')}` : ''}`),
+            el('p', { dir: 'auto', class: 'description' }, item.message),
+            el('p', { class: 'muted small', dir: 'auto' }, [item.name, item.reply].filter(Boolean).join(' · ')),
+            remove);
+    }) : [el('p', { class: 'muted' }, t('لا توجد رسائل.'))]));
+}
+
 form.addEventListener('submit', async (event) => {
     event.preventDefault();
     headers = { Authorization: `Bearer ${form.elements.token.value}` };
     try {
         await load();
+        await loadFeedback();
         form.hidden = true;
         $('telegram').hidden = false;
     } catch (error) {

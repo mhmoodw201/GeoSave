@@ -1,6 +1,7 @@
 // زر الإشعارات في رأس كل صفحة: ما وصلك داخل المنصة، ومنه تفعّل تنبيه الجهاز أو تلجرام.
 import { api, el, icon, toast, dialog, store, position, myPosts, myAsks, titleText, since, t } from './ui.js';
 import { alertButtons, pushHeader } from './push.js';
+import { livePoint } from './live.js';
 
 const EVERY = 45_000;
 const button = el('button', { type: 'button', class: 'nav', id: 'inbox' });
@@ -16,6 +17,7 @@ const seen = () => store.get('fazaa:seen', { road: 0, asks: [] });
 
 /** لا نطلب إذن الموقع هنا: نستخدمه فقط إن كان مسموحاً */
 async function here() {
+    if (livePoint()) return livePoint();
     if (point && Date.now() - pointAt < 5 * 60_000) return point;
     const permission = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null);
     if (permission?.state !== 'granted') return null;
@@ -137,7 +139,7 @@ function tick() {
 
 const nav = document.querySelector('header nav');
 if (nav) {
-    button.append(icon('bell'), badge);
+    button.append(icon('bell'), el('span', { class: 'tab-label' }, t('الإشعارات')), badge);
     button.addEventListener('click', open);
     nav.prepend(button);
     paint();

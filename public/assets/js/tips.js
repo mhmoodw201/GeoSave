@@ -2,6 +2,8 @@
 import { el, icon, dialog, store, t } from './ui.js';
 import './header.js';
 import './inbox.js';
+import './feedback.js';
+import './tabbar.js';
 
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const installed = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
