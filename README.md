@@ -86,26 +86,16 @@
 
 لا ترسل التوكن لأحد ولا تضعه في الكود.
 
-### وصول الاقتراحات إلى بريدك (EmailJS)
+### وصول الاقتراحات إلى بريدك
 
 زر «اقتراحات وتحسينات» أسفل كل صفحة. الرسائل تُحفظ دائماً وتظهر في `/admin`. ولتصلك بالبريد أيضاً:
 
-1. أنشئ حساباً في <https://www.emailjs.com>.
-2. *Email Services* ← *Add New Service* ← اربط بريدك، وانسخ **Service ID**.
-3. *Email Templates* ← *Create New Template*:
-   - *To Email*: بريدك (يبقى داخل EmailJS فقط).
-   - *Subject*: `فزعة: {{kind}} جديد`
-   - *Reply To*: `{{reply_to}}`
-   - المحتوى: من محرر الكود الصق ملف [docs/emailjs-template.html](docs/emailjs-template.html). أبقِ الأقواس مزدوجة `{{ }}` ولا تجعلها ثلاثية.
-   - انسخ **Template ID**.
-4. *Account* ← *General*: انسخ **Public Key** و**Private Key**.
-5. *Account* ← *Security*: فعّل **Allow EmailJS API for non-browser applications** (بدونها يُرفض الإرسال من الخادم). وفعّل استخدام المفتاح الخاص إن ظهر الخيار.
-6. في Cloudflare: *Settings* ← *Variables and Secrets*، أضف من نوع *Secret*:
-   `EMAILJS_SERVICE_ID` و`EMAILJS_TEMPLATE_ID` و`EMAILJS_PUBLIC_KEY` و`EMAILJS_PRIVATE_KEY`.
-7. أعد النشر وأرسل رسالة تجريبية. وفي صفحة المشرف تظهر «أُرسلت للبريد» إن قبلها EmailJS.
+1. أنشئ حساباً مجانياً في <https://resend.com> **بنفس البريد الذي تريد الاستقبال عليه** (دون نطاق خاص، لا ترسل Resend إلا لبريد صاحب الحساب).
+2. من *API Keys* أنشئ مفتاحاً بصلاحية الإرسال.
+3. في Cloudflare: *Settings* ← *Variables and Secrets*، أضف من نوع *Secret*: `RESEND_API_KEY` و`FEEDBACK_EMAIL`.
+4. أعد النشر، وأرسل رسالة تجريبية (ابحث في «غير المرغوب» أول مرة).
 
-الخطة المجانية محدودة (200 رسالة شهرياً وقت كتابة هذا)، وما يزيد يبقى في صفحة المشرف.
-أسماء القوائم لم يتم التحقق منها، والإرسال لم يُجرَّب مع EmailJS الحقيقي (اختُبر بخادم وهمي).
+البريد لا يُكتب في الكود. لم يُجرَّب مع Resend الحقيقي (اختُبر بخادم وهمي).
 
 ## التطوير محلياً
 

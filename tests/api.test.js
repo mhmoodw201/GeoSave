@@ -44,7 +44,7 @@ before(async () => {
     const env = { ...process.env };
     for (const name of ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy']) delete env[name];
     server = spawn('npx', ['wrangler', 'pages', 'dev', 'public', '--d1', 'DB', '--compatibility-date=2025-09-01',
-        '--binding', `ADMIN_TOKEN=${ADMIN}`, '--binding', `PUSH_TEST_HOSTS=127.0.0.1:${PUSH_PORT}`, '--binding', 'GEO_TEST=1', '--binding', 'EMAILJS_SERVICE_ID=service_t', '--binding', 'EMAILJS_TEMPLATE_ID=template_t', '--binding', 'EMAILJS_PUBLIC_KEY=pub_t', '--binding', 'EMAILJS_PRIVATE_KEY=private_t', '--binding', `EMAILJS_API=http://127.0.0.1:${PUSH_PORT}`,
+        '--binding', `ADMIN_TOKEN=${ADMIN}`, '--binding', `PUSH_TEST_HOSTS=127.0.0.1:${PUSH_PORT}`, '--binding', 'GEO_TEST=1', '--binding', 'RESEND_API_KEY=re_test', '--binding', 'FEEDBACK_EMAIL=owner@example.com', '--binding', `RESEND_API=http://127.0.0.1:${PUSH_PORT}`,
         '--binding', 'TELEGRAM_BOT_TOKEN=123:test', '--binding', `TELEGRAM_WEBHOOK_SECRET=${SECRET}`, '--binding', `TELEGRAM_API=http://127.0.0.1:${PUSH_PORT}`,
         '--port', String(PORT), '--persist-to', dir], { stdio: 'ignore', detached: true, env });
     for (let i = 0; i < 120; i++) {
@@ -564,7 +564,7 @@ test('telegram webhook: secret required, location subscribes, nearby requests ar
     assert.equal((await hook(message({ text: '/stop' }))).status, 200);
 });
 
-test('feedback is stored, emailed from the server, limited, and only the admin reads it', async () => {
+test('feedback is stored, emailed safely, limited, and only the admin reads it', async () => {
     const send = (extra = {}, from = '10.1.1.1') => call('/feedback', { method: 'POST', body: { kind: 'idea', message: 'أضيفوا <b>خريطة</b> للطلبات', name: 'سعد', reply: 'saad@example.com', ...extra }, from });
     pushed = [];
     assert.equal((await send({ kind: 'spam' })).status, 400);
@@ -573,12 +573,13 @@ test('feedback is stored, emailed from the server, limited, and only the admin r
     assert.equal(trapped.status, 201);
     const made = await send();
     assert.equal(made.status, 201);
-    assert.deepEqual(made.data, { ok: true }, 'no keys or addresses reach the browser');
+    assert.ok(!JSON.stringify(made.data).includes('owner@'), 'the address never reaches the browser');
     await settle(1);
-    const mails = pushed.filter((p) => p.url === '/api/v1.0/email/send').map((p) => JSON.parse(p.body.toString()));
+    const mails = pushed.filter((p) => p.url === '/emails').map((p) => JSON.parse(p.body.toString()));
     assert.equal(mails.length, 1);
-    assert.deepEqual([mails[0].service_id, mails[0].template_id, mails[0].user_id, mails[0].accessToken], ['service_t', 'template_t', 'pub_t', 'private_t']);
-    assert.deepEqual(mails[0].template_params, { kind: 'اقتراح', message: 'أضيفوا <b>خريطة</b> للطلبات', name: 'سعد', reply: 'saad@example.com', reply_to: 'saad@example.com' });
+    assert.deepEqual(mails[0].to, ['owner@example.com']);
+    assert.equal(mails[0].reply_to, 'saad@example.com');
+    assert.ok(mails[0].html.includes('&#60;b&#62;') && !mails[0].html.includes('<b>'), 'user text is escaped');
 
     assert.equal((await call('/admin/feedback')).status, 403);
     const auth = { Authorization: `Bearer ${ADMIN}` };
