@@ -2,6 +2,7 @@
 // لا حسابات ولا كلمات مرور: لكل إعلان رمز إدارة سري يُعرض لصاحبه مرة واحدة ونخزن بصمته فقط.
 import { HttpError, SECURITY_HEADERS, json, readJson } from '../../lib/http.js';
 import { ensureSchema, sha256, visitorId, rateLimit, cleanup } from '../../lib/db.js';
+import { nearestPlace } from '../../lib/places.js';
 import { parsePost, number } from '../../lib/validate.js';
 import { CITY_KINDS, CATEGORIES, ROAD_PROBLEMS, ROAD_HOURS, EXPIRY_DAYS } from '../../public/assets/js/shared/data.js';
 import { searchable } from '../../public/assets/js/shared/text.js';
@@ -212,7 +213,11 @@ async function route(context) {
     }
     if (path === '/feedback' && method === 'POST') return createFeedback(context);
     // دولة الاتصال لاختيار مفتاح الرقم ورقم الطوارئ خارج المدن المعروفة
-    if (path === '/where' && method === 'GET') return json({ country: connection(env, request)?.country || '' });
+    if (path === '/where' && method === 'GET') {
+        const [lat, lng] = [url.searchParams.get('lat'), url.searchParams.get('lng')];
+        const place = lat && lng ? nearestPlace({ lat: number(lat, 'lat', -90, 90), lng: number(lng, 'lng', -180, 180) }) : { country: '', city: '' };
+        return json({ country: place.country || connection(env, request)?.country || '', city: place.city });
+    }
     if (path === '/posts' && method === 'GET') return search(db, url);
     if (path === '/posts' && method === 'POST') return create(db, env, request, context);
 
