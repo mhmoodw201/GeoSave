@@ -1,7 +1,8 @@
 // إضافة إعلان.
 import { CATEGORIES, CITY_KINDS, LIMITS } from './shared/data.js';
 import { normalizePhone } from './shared/text.js';
-import { $, api, el, icon, toast, copy, store, fillSelect, countryCity, position, nearestCity, myPosts } from './ui.js';
+import { $, api, el, icon, toast, copy, store, fillSelect, countryCity, position, nearestCity, myPosts, t } from './ui.js';
+import { lang } from './i18n.js';
 import './tips.js';
 import { ownEndpoint } from './push.js';
 
@@ -16,8 +17,8 @@ let widget;
 const wanted = new URLSearchParams(location.search).get('type');
 const initial = Object.prototype.hasOwnProperty.call(CITY_KINDS, wanted || '') ? wanted : 'request';
 $('kind-options').replaceChildren(...Object.entries(CITY_KINDS).map(([value, label]) => el('label', { class: 'choice' },
-    el('input', { type: 'radio', name: 'kind', value, checked: value === initial }), icon({ request: 'search', lend: 'gift', service: 'repair' }[value]), el('span', {}, label))));
-fillSelect($('category'), [['', 'اختر…'], ...Object.entries(CATEGORIES)]);
+    el('input', { type: 'radio', name: 'kind', value, checked: value === initial }), icon({ request: 'search', lend: 'gift', service: 'repair' }[value]), el('span', {}, t(label)))));
+fillSelect($('category'), [['', t('اختر…')], ...Object.entries(CATEGORIES).map(([value, label]) => [value, t(label)])]);
 
 const sync = () => {
     $('dial').textContent = `+${place.country().dial}`;
@@ -27,7 +28,7 @@ const clearGps = () => {
     const city = place.city();
     if (gps && Math.hypot(city.lat - gps.lat, city.lng - gps.lng) * 111 > 200) {
         gps = null;
-        $('where-status').textContent = 'المدينة بعيدة عن موقعك، سيُستخدم مركز المدينة.';
+        $('where-status').textContent = t('المدينة بعيدة عن موقعك، سيُستخدم مركز المدينة.');
     }
     sync();
 };
@@ -37,13 +38,13 @@ sync();
 
 $('use-gps').addEventListener('click', async () => {
     $('use-gps').disabled = true;
-    $('where-status').textContent = 'جارٍ تحديد موقعك…';
+    $('where-status').textContent = t('جارٍ تحديد موقعك…');
     try {
         gps = await position();
         const near = nearestCity(gps);
         if (near) place.set(near.country, near.city);
         sync();
-        $('where-status').textContent = near ? 'تم تحديد موقعك (يُحفظ تقريبياً بدقة نحو 100 متر).' : 'تم تحديد موقعك. اختر أقرب مدينة لك من القائمة.';
+        $('where-status').textContent = t(near ? 'تم تحديد موقعك (يُحفظ تقريبياً بدقة نحو 100 متر).' : 'تم تحديد موقعك. اختر أقرب مدينة لك من القائمة.');
     } catch (error) {
         $('where-status').textContent = error.message;
     } finally {
@@ -67,14 +68,14 @@ async function compress(file) {
         if (!url.startsWith('data:image/webp')) url = canvas.toDataURL('image/jpeg', quality);
         if ((url.length - url.indexOf(',')) * 0.75 <= LIMITS.imageBytes) return url;
     }
-    throw new Error('الصورة كبيرة جداً');
+    throw new Error(t('الصورة كبيرة جداً'));
 }
 
 $('image').addEventListener('change', async () => {
     const file = $('image').files[0];
     picture = '';
     $('preview').hidden = true;
-    $('upload-text').textContent = file ? 'تغيير الصورة' : 'أضف صورة للغرض';
+    $('upload-text').textContent = t(file ? 'تغيير الصورة' : 'أضف صورة للغرض');
     if (!file) return;
     try {
         const url = await compress(file);
@@ -83,13 +84,13 @@ $('image').addEventListener('change', async () => {
         $('preview').hidden = false;
     } catch {
         $('image').value = '';
-        $('upload-text').textContent = 'أضف صورة للغرض';
-        toast('تعذرت قراءة الصورة. جرّب صورة أخرى بصيغة JPG أو PNG.');
+        $('upload-text').textContent = t('أضف صورة للغرض');
+        toast(t('تعذرت قراءة الصورة. جرّب صورة أخرى بصيغة JPG أو PNG.'));
     }
 });
 
 function showError(message, field) {
-    $('error').textContent = message;
+    $('error').textContent = t(message);
     $('error').hidden = false;
     (field || $('error')).focus();
 }
@@ -112,7 +113,7 @@ form.addEventListener('submit', async (event) => {
     const city = place.city();
     const point = gps || city;
     submit.disabled = true;
-    submit.textContent = 'جارٍ النشر…';
+    submit.textContent = t('جارٍ النشر…');
     try {
         const result = await api('/posts', {
             method: 'POST',
@@ -136,7 +137,7 @@ form.addEventListener('submit', async (event) => {
     } catch (error) {
         showError(error.message);
         submit.disabled = false;
-        submit.textContent = 'نشر';
+        submit.textContent = t('نشر');
         if (widget !== undefined) window.turnstile.reset(widget);
     }
 });
@@ -147,7 +148,7 @@ api('/config').then(({ turnstileSiteKey }) => {
     if (!turnstileSiteKey) return;
     const script = el('script', { src: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', async: true });
     script.addEventListener('load', () => {
-        widget = window.turnstile.render('#turnstile', { sitekey: turnstileSiteKey, language: 'ar', callback: (token) => { turnstileToken = token; } });
+        widget = window.turnstile.render('#turnstile', { sitekey: turnstileSiteKey, language: lang, callback: (token) => { turnstileToken = token; } });
     });
     document.head.append(script);
 }).catch(() => {});

@@ -3,20 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>فزعة — الجيران لبعض</title>
-    <meta name="description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر من جيرانك، واطلب الفزعة في الطريق، مجاناً.">
+    <title>فزعة — الناس للناس</title>
+    <meta name="description" content="الناس للناس: منصة مجانية بلا تسجيل. استعِر وأعِر من حولك، اطلب خدمة أو قدّمها، وإذا تعطلت في الطريق اطلب الفزعة ممن هم قريبون منك.">
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#111d1d" media="(prefers-color-scheme: dark)">
-    <meta property="og:title" content="فزعة — الجيران لبعض">
-    <meta property="og:description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر من جيرانك، واطلب الفزعة في الطريق، مجاناً.">
+    <meta property="og:title" content="فزعة — الناس للناس">
+    <meta property="og:description" content="الناس للناس: منصة مجانية بلا تسجيل. استعِر وأعِر من حولك، اطلب خدمة أو قدّمها، وإذا تعطلت في الطريق اطلب الفزعة ممن هم قريبون منك.">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     <link rel="preload" href="/assets/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <script src="/assets/js/boot.js"></script>
     <link rel="stylesheet" href="/assets/css/styles.css">
     <script type="module" src="/assets/js/home.js"></script>
 </head>
-<body>
+<body class="is-home">
     <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
     <header class="top">
         <div class="wrap top-in">
@@ -27,45 +28,41 @@
             </nav>
         </div>
     </header>
-    <main id="main" class="wrap">
-        <section class="intro">
-            <h1>فزعتك قريبة منك</h1>
-            <p>ساعد جيرانك واطلب فزعتهم. مجاناً وبدون تسجيل.</p>
-        </section>
+    <main id="main" class="wrap home">
+        <h1 class="sr-only">فزعتك قريبة منك</h1>
         <nav class="sections" aria-label="أقسام فزعة">
-            <a href="#city" id="tab-city"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#home"/></svg><span><strong>الجيرة</strong><small>استعِر وأعِر مجاناً</small></span></a>
-            <a href="#road" id="tab-road"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#car"/></svg><span><strong>فزعة</strong><small>تعطلت في الطريق؟</small></span></a>
+            <a href="#city" id="tab-city"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#home"/></svg><strong>الجيرة</strong></a>
+            <a href="#road" id="tab-road"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#car"/></svg><strong>فزعة</strong></a>
         </nav>
         <div id="mine-active" class="banner" hidden></div>
-        <section id="road-actions" class="actions" hidden>
-            <a class="btn danger" href="/road"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#alert"/></svg>أطلب فزعة الآن</a>
-            <button type="button" class="btn" id="share-location"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#share"/></svg>أرسل موقعي</button>
-            <p class="muted small" id="emergency"></p>
-        </section>
-        <section id="city-actions" class="actions">
-            <a class="btn primary" href="/add?type=request"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#search"/></svg>أحتاج غرض</a>
-            <a class="btn" href="/add?type=lend"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#gift"/></svg>أعير غرضاً</a>
-        </section>
-        <div class="alerts-bar">
-            <button type="button" class="btn ghost small" id="alerts"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#bell"/></svg><span>نبّهني بالطلبات القريبة</span></button>
+        <div id="city-actions">
+            <a class="btn primary block" href="/add"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#plus"/></svg>أضف طلباً أو غرضاً</a>
         </div>
-        <section class="panel toolbar" aria-label="البحث">
-            <div class="where-bar">
-                <button type="button" class="where-toggle" id="where-toggle" aria-expanded="false" aria-controls="where"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#pin"/></svg><span id="place-label">الرياض</span><span class="change">تغيير</span></button>
-                <button type="button" class="btn small" id="use-gps" aria-label="استخدم موقعي"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#locate"/></svg><span>موقعي</span></button>
-            </div>
-            <div class="where" id="where" hidden>
+        <div id="road-actions" hidden>
+            <a class="btn danger block" href="/road"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#alert"/></svg>أطلب فزعة الآن</a>
+            <p class="muted small center-text" id="emergency"></p>
+        </div>
+        <div class="toolbar" role="group" aria-label="أدوات البحث">
+            <button type="button" class="place" id="where-toggle" aria-expanded="false" aria-controls="where-panel" title="تغيير المكان والمسافة"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#pin"/></svg><span id="place-label"></span><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#down"/></svg></button>
+            <button type="button" class="tool" id="search-toggle" aria-expanded="false" aria-controls="search-panel" aria-label="بحث وتصفية" title="بحث وتصفية"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#search"/></svg></button>
+            <button type="button" class="tool" id="alerts" aria-label="نبّهني بالطلبات القريبة"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#bell"/></svg></button>
+        </div>
+        <section id="where-panel" class="panel" hidden>
+            <div class="where">
                 <label>الدولة<select id="country" name="country"></select></label>
                 <label>المدينة<select id="city" name="city"></select></label>
                 <label>المسافة<select id="radius" name="radius"></select></label>
             </div>
-            <p id="where-status" class="muted small" aria-live="polite"></p>
+            <button type="button" class="btn small" id="use-gps"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#locate"/></svg>استخدم موقعي</button>
+        </section>
+        <section id="search-panel" class="panel" hidden>
             <form id="search" role="search">
                 <label class="search"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#search"/></svg><span class="sr-only">ابحث</span><input type="search" name="q" maxlength="40" autocomplete="off" placeholder="ابحث: سلم، دريل…"></label>
                 <label><span class="sr-only">التصنيف</span><select name="category" id="category"></select></label>
             </form>
             <div id="kinds" class="chips" role="group" aria-label="نوع الإعلان"></div>
         </section>
+        <p id="where-status" class="muted small" aria-live="polite"></p>
         <h2 class="sr-only">القريب منك</h2>
         <p id="count" class="muted small" aria-live="polite"></p>
         <div id="grid" class="grid"></div>
@@ -73,8 +70,8 @@
     </main>
     <footer class="foot">
         <div class="wrap">
-            <p><strong translate="no">فزعة</strong> مجانية بالكامل: بلا رسوم ولا مقابل ولا حسابات.</p>
-            <p class="muted">المنصة وسيط للتعارف بين الجيران فقط، وليست طرفاً في أي اتفاق ولا تتحمل أي ضياع أو تلف أو تعويض.</p>
+            <p class="quote">«المؤمن للمؤمن كالبنيان يشدّ بعضه بعضاً»</p>
+            <p class="muted">مجانية بالكامل. المنصة وسيط فقط ولا تتحمل أي ضياع أو تلف.</p>
             <p class="foot-links"><a href="/terms">شروط الاستخدام</a><a href="/privacy">الخصوصية</a></p>
         </div>
     </footer>

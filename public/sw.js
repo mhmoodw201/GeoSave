@@ -10,8 +10,8 @@ self.addEventListener('push', (event) => {
     event.waitUntil(self.registration.showNotification(data.title || 'فزعة: طلب جديد قربك', {
         body: data.body || '',
         tag: data.tag,
-        dir: 'rtl',
-        lang: 'ar',
+        dir: data.lang === 'en' ? 'ltr' : 'rtl',
+        lang: data.lang === 'en' ? 'en' : 'ar',
         icon: '/icons/icon-192.png',
         badge: '/icons/badge.png',
         data: { url: data.url || '/' },

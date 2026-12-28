@@ -1,5 +1,5 @@
 // الإشراف على البلاغات (يتطلب ADMIN_TOKEN). لا نحفظ الرمز على الجهاز.
-import { $, api, el, toast, confirmAction } from './ui.js';
+import { $, api, el, toast, confirmAction, t } from './ui.js';
 import './tips.js';
 
 const form = $('login');
@@ -8,13 +8,13 @@ let headers = {};
 
 async function load() {
     const { items } = await api('/admin/reports', { headers });
-    list.replaceChildren(...(items.length ? items.map(row) : [el('p', { class: 'muted' }, 'لا توجد بلاغات.')]));
+    list.replaceChildren(...(items.length ? items.map(row) : [el('p', { class: 'muted' }, t('لا توجد بلاغات.'))]));
 }
 
 function action(label, style, path, method, question) {
-    const button = el('button', { type: 'button', class: `btn small ${style}` }, label);
+    const button = el('button', { type: 'button', class: `btn small ${style}` }, t(label));
     button.addEventListener('click', async () => {
-        if (question && !(await confirmAction(question, label))) return;
+        if (question && !(await confirmAction(t(question), t(label)))) return;
         try {
             await api(path, { method, headers });
             await load();
@@ -30,7 +30,7 @@ function row(item) {
         el('h2', {}, item.title),
         el('p', {}, item.description),
         el('p', { class: 'muted small' }, [item.contact_name, `+${item.phone}`, item.city].filter(Boolean).join(' · ')),
-        el('p', { class: 'small' }, `البلاغات ${item.reports}${item.hidden ? ' (مخفي)' : ''}: ${item.reasons || ''}`),
+        el('p', { class: 'small' }, `${t('البلاغات {n}', { n: item.reports })}${item.hidden ? ` ${t('(مخفي)')}` : ''}: ${item.reasons || ''}`),
         el('div', { class: 'row-actions' },
             action('حذف', 'danger', `/admin/posts/${item.id}`, 'DELETE', 'تحذف الإعلان نهائياً؟'),
             action('إبقاء الإعلان', '', `/admin/posts/${item.id}/restore`, 'POST'),

@@ -1,5 +1,6 @@
 // الاشتراك في إشعارات الطلبات القريبة.
-import { api, store } from './ui.js';
+import { api, store, t } from './ui.js';
+import { lang } from './i18n.js';
 
 export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 export const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -38,14 +39,14 @@ async function subscription() {
 }
 
 async function send(sub, prefs) {
-    await api('/push', { method: 'POST', body: { subscription: sub.toJSON(), ...prefs } });
+    await api('/push', { method: 'POST', body: { subscription: sub.toJSON(), ...prefs, lang } });
     store.set('fazaa:push', prefs);
 }
 
 /** يجب استدعاؤها من ضغطة زر. prefs: { road, city, lat, lng } */
 export async function enablePush(prefs) {
     if ((await Notification.requestPermission()) !== 'granted') {
-        throw new Error('لم تسمح بالإشعارات. فعّلها من إعدادات المتصفح ثم حاول مرة أخرى.');
+        throw new Error(t('لم تسمح بالإشعارات. فعّلها من إعدادات المتصفح ثم حاول مرة أخرى.'));
     }
     await send(await subscription(), prefs);
 }
