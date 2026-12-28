@@ -1,8 +1,8 @@
 // أدوات الواجهة: طلبات الواجهة البرمجية، بناء العناصر بأمان (نصوص فقط)، والتنبيهات.
-import { COUNTRIES, KINDS, EMERGENCY } from './shared/data.js';
+import { KINDS, EMERGENCY, nearestCity } from './shared/data.js';
 import { t, isEnglish } from './i18n.js';
 
-export { t, isEnglish };
+export { t, isEnglish, nearestCity };
 
 export async function api(path, { method = 'GET', body, headers } = {}) {
     let response;
@@ -110,45 +110,27 @@ export function fillSelect(select, entries, selected) {
     if (selected !== undefined && entries.some(([value]) => String(value) === String(selected))) select.value = selected;
 }
 
-/** يربط قائمتي الدولة والمدينة */
-export function countryCity(countrySelect, citySelect, saved, onChange) {
-    const current = () => COUNTRIES.find((c) => c.code === countrySelect.value);
-    const cities = (selected) => fillSelect(citySelect, current().cities.map((c) => [c.name, t(c.name)]), selected);
-    fillSelect(countrySelect, COUNTRIES.map((c) => [c.code, t(c.name)]), saved?.country || 'SA');
-    cities(saved?.city);
-    countrySelect.addEventListener('change', () => { cities(); onChange?.(); });
-    citySelect.addEventListener('change', () => onChange?.());
-    return {
-        country: current,
-        city: () => current().cities.find((c) => c.name === citySelect.value),
-        set(country, city) {
-            countrySelect.value = country;
-            cities(city);
-        },
-    };
-}
-
+/** موقع الجهاز بأدق ما يمكن، وإن تأخر نقبل الأسرع. accuracy بالأمتار */
 export function position() {
-    return new Promise((resolve, reject) => {
-        if (!navigator.geolocation) return reject(new Error(t('متصفحك لا يدعم تحديد الموقع. اختر المدينة.')));
-        navigator.geolocation.getCurrentPosition(
-            ({ coords }) => resolve({ lat: coords.latitude, lng: coords.longitude }),
-            (error) => reject(Object.assign(new Error(t(error.code === 1 ? 'لم تسمح بالوصول للموقع. اختر المدينة بدلاً منه.' : 'تعذر تحديد موقعك. اختر المدينة.')), { denied: error.code === 1 })),
-            { timeout: 12000, maximumAge: 300000 }
-        );
-    });
+    const read = (options) => new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, options));
+    if (!navigator.geolocation) return Promise.reject(new Error(t('متصفحك لا يدعم تحديد الموقع.')));
+    return read({ enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 })
+        .catch((error) => {
+            if (error.code === 1) throw error;
+            return read({ enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+        })
+        .then(({ coords }) => ({ lat: coords.latitude, lng: coords.longitude, accuracy: Math.round(coords.accuracy) }))
+        .catch((error) => {
+            const denied = error.code === 1;
+            throw Object.assign(new Error(t(denied ? 'لم تسمح بالوصول للموقع. فعّل إذن الموقع ثم حاول مرة أخرى.' : 'تعذر تحديد موقعك. فعّل خدمة الموقع ثم حاول مرة أخرى.')), { denied });
+        });
 }
 
-/** أقرب مدينة معروفة لإحداثيات (ضمن 120 كم تقريباً) */
-export function nearestCity({ lat, lng }) {
-    let best = null;
-    for (const country of COUNTRIES) {
-        for (const city of country.cities) {
-            const distance = Math.hypot(city.lat - lat, (city.lng - lng) * Math.cos((lat * Math.PI) / 180)) * 111;
-            if (distance < 120 && (!best || distance < best.distance)) best = { country: country.code, city: city.name, distance };
-        }
-    }
-    return best;
+/** «تم تحديد موقعك: الرياض (بدقة 20 م)» */
+export function locatedText(point) {
+    const near = nearestCity(point);
+    const where = near ? t('تم تحديد موقعك: {city}', { city: t(near.city) }) : t('تم تحديد موقعك.');
+    return point.accuracy ? `${where} ${t('(بدقة {n} م)', { n: point.accuracy })}` : where;
 }
 
 const numbers = new Intl.NumberFormat(isEnglish ? 'en' : 'ar-u-nu-latn', { maximumFractionDigits: 1 });
@@ -192,6 +174,19 @@ export const placeText = (item) => [item.area, t(item.city)].filter(Boolean).joi
 
 /** عنوان طلب الطريق يولده الخادم من قائمة ثابتة فيُترجم، أما غيره فنص المستخدم كما كتبه */
 export const titleText = (item) => (item.kind === 'road' ? t(item.title) : item.title);
+
+/** طلبات التواصل التي أرسلتها من هذا الجهاز: { id, token, postId, title } */
+export const myAsks = {
+    all: () => store.get('fazaa:asks', []),
+    add(entry) {
+        return store.set('fazaa:asks', [entry, ...this.all().filter((a) => a.id !== entry.id)].slice(0, 50));
+    },
+    remove(id) {
+        store.set('fazaa:asks', this.all().filter((a) => a.id !== id));
+    },
+};
+
+export const genderText = (gender) => t(gender === 'f' ? 'أنثى' : 'ذكر');
 
 export const myPosts = {
     all: () => store.get('fazaa:mine', []),

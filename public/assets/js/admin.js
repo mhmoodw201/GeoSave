@@ -43,6 +43,16 @@ form.addEventListener('submit', async (event) => {
     try {
         await load();
         form.hidden = true;
+        $('telegram').hidden = false;
+    } catch (error) {
+        toast(error.message);
+    }
+});
+
+$('telegram').addEventListener('click', async () => {
+    try {
+        const { bot } = await api('/admin/telegram', { method: 'POST', headers });
+        toast(t('تم ربط البوت @{bot}', { bot }));
     } catch (error) {
         toast(error.message);
     }

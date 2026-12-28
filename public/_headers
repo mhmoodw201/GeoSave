@@ -15,6 +15,9 @@
 /my
   X-Robots-Tag: noindex
 
+/chat
+  X-Robots-Tag: noindex
+
 /sw.js
   Cache-Control: no-cache
 

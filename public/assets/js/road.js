@@ -1,10 +1,10 @@
 // طلب فزعة: موقع دقيق، نوع العطل، ووسيلة تواصل.
 import { ROAD_PROBLEMS } from './shared/data.js';
 import { normalizePhone } from './shared/text.js';
-import { $, api, el, itemIcon, toast, copy, store, countryCity, position, nearestCity, myPosts, confirmAction, emergencyText, mapsLink, dialog, icon, t } from './ui.js';
+import { $, api, el, itemIcon, toast, copy, store, position, nearestCity, locatedText, myPosts, confirmAction, emergencyText, mapsLink, dialog, icon, t } from './ui.js';
 import { lang } from './i18n.js';
 import './tips.js';
-import { ownEndpoint } from './push.js';
+import { ownEndpoint, alertButtons } from './push.js';
 
 const form = $('form');
 const fields = form.elements;
@@ -17,12 +17,9 @@ let widget;
 $('problems').replaceChildren(...Object.entries(ROAD_PROBLEMS).map(([value, label]) => el('label', { class: 'choice' },
     el('input', { type: 'radio', name: 'problem', value }), itemIcon('road', value), el('span', {}, t(label)))));
 
-const place = countryCity($('country'), $('city'), store.get('fazaa:place', null), () => sync());
-function sync() {
-    $('dial').textContent = `+${place.country().dial}`;
-    $('emergency').textContent = emergencyText(place.country().code);
-}
-sync();
+/** مفتاح الدولة ورقم الطوارئ يتبعان الموقع */
+const near = () => (point ? nearestCity(point, Infinity) : null);
+$('dial').textContent = '+';
 fields.namedItem('name').value = me.name || '';
 fields.phone.value = me.phone || '';
 
@@ -31,18 +28,18 @@ async function locate() {
     $('where-status').textContent = t('جارٍ تحديد موقعك…');
     try {
         point = await position();
-        const near = nearestCity(point);
-        if (near) place.set(near.country, near.city);
-        sync();
-        $('where-status').replaceChildren(t('تم تحديد موقعك.'), ' ', el('a', { href: mapsLink(point), target: '_blank', rel: 'noopener noreferrer' }, t('تأكد منه على الخريطة')));
+        $('dial').textContent = `+${near().dial}`;
+        $('emergency').textContent = emergencyText(near().country);
+        $('where-status').replaceChildren(locatedText(point), ' ', el('a', { href: mapsLink(point), target: '_blank', rel: 'noopener noreferrer' }, t('تأكد منه على الخريطة')));
     } catch (error) {
         point = null;
-        $('where-status').textContent = t(error.denied ? 'لم تسمح بالوصول للموقع. فعّل الإذن ثم حاول مرة أخرى.' : 'تعذر تحديد موقعك. حاول مرة أخرى.');
+        $('where-status').textContent = error.message;
     } finally {
         $('use-gps').disabled = false;
     }
 }
 $('use-gps').addEventListener('click', locate);
+locate();
 
 function showError(message, field) {
     $('error').textContent = t(message);
@@ -54,7 +51,7 @@ function problem() {
     if (!point) return ['اضغط «شارك موقعي» أولاً.', $('use-gps')];
     if (!fields.problem.value) return ['اختر نوع المشكلة.', form.querySelector('input[name=problem]')];
     if (fields.namedItem('name').value.trim().length < 2) return ['اكتب اسمك أو كنيتك.', fields.namedItem('name')];
-    if (!normalizePhone(fields.phone.value, place.country().dial)) return ['رقم الجوال غير صحيح.', fields.phone];
+    if (!normalizePhone(fields.phone.value, near().dial)) return ['رقم الجوال غير صحيح.', fields.phone];
     if (!fields.acceptTerms.checked) return ['وافق على مشاركة موقعك ورقمك.', fields.acceptTerms];
     return null;
 }
@@ -66,16 +63,14 @@ form.addEventListener('submit', async (event) => {
     if (found) return showError(...found);
     submit.disabled = true;
     submit.textContent = t('جارٍ الإرسال…');
-    // المدينة تُرسل فقط إن كان الموقع قريباً منها (الطرق السريعة قد تكون بعيدة)
-    const near = nearestCity(point);
     try {
         const result = await api('/posts', {
             method: 'POST',
             body: {
                 kind: 'road', category: fields.problem.value, description: fields.description.value,
-                country: fields.country.value, city: near ? near.city : '', area: '',
+                area: '',
                 lat: point.lat, lng: point.lng, precise: true,
-                name: fields.namedItem('name').value, phone: fields.phone.value, whatsapp: true, call: true,
+                name: fields.namedItem('name').value, phone: fields.phone.value, whatsapp: true, call: true, lang, open: fields.mode.value === 'public',
                 acceptTerms: true, website: fields.website.value, turnstile: turnstileToken, pushEndpoint: await ownEndpoint(),
             },
         });
@@ -92,6 +87,11 @@ form.addEventListener('submit', async (event) => {
 
 function done({ id, token, notified }) {
     const headers = { 'X-Manage-Token': token };
+    const open = fields.mode.value === 'public';
+    $('requests').hidden = open;
+    $('requests').href = `/chat#post=${id}`;
+    if (open) $('seen').textContent = t('رقمك وموقعك ظاهران لمن يطلب التواصل.');
+    else $('alerts-box').replaceChildren(alertButtons({ telegram: `/posts/${id}/telegram`, headers }));
     $('manage-link').value = `${location.origin}/my#manage=${id}.${token}`;
     form.hidden = true;
     $('notified').textContent = notified
@@ -104,11 +104,11 @@ function done({ id, token, notified }) {
         if (document.hidden) return;
         try {
             const { item } = await api(`/posts/${id}`, { headers });
-            if (item.contacts) $('seen').textContent = t('طُلب رقمك {n} مرة. انتظر الاتصال.', { n: item.contacts });
+            if (item.contacts) $('seen').textContent = t(item.open ? 'طُلب رقمك {n} مرة. انتظر الاتصال.' : 'وصلك {n} من طلبات التواصل. اقبل أحدها.', { n: item.contacts });
         } catch (error) {
             if (error.status === 404) clearInterval(timer);
         }
-    }, 20_000);
+    }, 10_000);
 
     $('stop').addEventListener('click', async () => {
         if (!(await confirmAction(t('توقف الطلب ويُحذف موقعك؟'), t('أوقف الطلب')))) return;

@@ -1,10 +1,10 @@
 // إضافة إعلان.
 import { CATEGORIES, CITY_KINDS, LIMITS } from './shared/data.js';
 import { normalizePhone } from './shared/text.js';
-import { $, api, el, icon, toast, copy, store, fillSelect, countryCity, position, nearestCity, myPosts, t } from './ui.js';
+import { $, api, el, icon, toast, copy, store, fillSelect, position, nearestCity, locatedText, myPosts, t } from './ui.js';
 import { lang } from './i18n.js';
 import './tips.js';
-import { ownEndpoint } from './push.js';
+import { ownEndpoint, alertButtons } from './push.js';
 
 const form = $('form');
 const submit = form.querySelector('button[type=submit]');
@@ -20,37 +20,25 @@ $('kind-options').replaceChildren(...Object.entries(CITY_KINDS).map(([value, lab
     el('input', { type: 'radio', name: 'kind', value, checked: value === initial }), icon({ request: 'search', lend: 'gift', service: 'repair' }[value]), el('span', {}, t(label)))));
 fillSelect($('category'), [['', t('اختر…')], ...Object.entries(CATEGORIES).map(([value, label]) => [value, t(label)])]);
 
-const sync = () => {
-    $('dial').textContent = `+${place.country().dial}`;
-};
-// نبقي الموقع الدقيق إذا اختار مدينة قريبة منه (بلدة غير موجودة في القائمة)، ونلغيه إذا اختار مدينة بعيدة
-const clearGps = () => {
-    const city = place.city();
-    if (gps && Math.hypot(city.lat - gps.lat, city.lng - gps.lng) * 111 > 200) {
-        gps = null;
-        $('where-status').textContent = t('المدينة بعيدة عن موقعك، سيُستخدم مركز المدينة.');
-    }
-    sync();
-};
-const place = countryCity($('country'), $('city'), store.get('fazaa:place', null), clearGps);
-form.addEventListener('change', sync);
-sync();
+/** مفتاح الدولة يتبع الموقع */
+const dial = () => (gps ? nearestCity(gps, Infinity).dial : '');
 
-$('use-gps').addEventListener('click', async () => {
+async function locate() {
     $('use-gps').disabled = true;
     $('where-status').textContent = t('جارٍ تحديد موقعك…');
     try {
         gps = await position();
-        const near = nearestCity(gps);
-        if (near) place.set(near.country, near.city);
-        sync();
-        $('where-status').textContent = t(near ? 'تم تحديد موقعك (يُحفظ تقريبياً بدقة نحو 100 متر).' : 'تم تحديد موقعك. اختر أقرب مدينة لك من القائمة.');
+        $('dial').textContent = `+${dial()}`;
+        $('where-status').textContent = locatedText(gps);
     } catch (error) {
         $('where-status').textContent = error.message;
     } finally {
         $('use-gps').disabled = false;
     }
-});
+}
+$('use-gps').addEventListener('click', locate);
+$('dial').textContent = '+';
+locate();
 
 /** يصغر الصورة ويعيد ترميزها (فتُحذف بيانات الموقع المخزنة داخلها) حتى تناسب الحد */
 async function compress(file) {
@@ -96,11 +84,11 @@ function showError(message, field) {
 }
 
 function problem() {
+    if (!gps) return ['حدد موقعك بدقة أولاً.', $('use-gps')];
     if (fields.title.value.trim().length < 3) return ['اكتب عنواناً من 3 أحرف على الأقل.', fields.title];
     if (!fields.category.value) return ['اختر التصنيف.', fields.category];
     if (fields.name.value.trim().length < 2) return ['اكتب اسمك أو كنيتك.', fields.name];
-    if (!normalizePhone(fields.phone.value, place.country().dial)) return ['رقم الجوال غير صحيح.', fields.phone];
-    if (!fields.whatsapp.checked && !fields.call.checked) return ['اختر طريقة تواصل واحدة على الأقل.', fields.whatsapp];
+    if (!normalizePhone(fields.phone.value, dial())) return ['رقم الجوال غير صحيح.', fields.phone];
     if (!fields.acceptTerms.checked) return ['وافق على الشروط للنشر.', fields.acceptTerms];
     return null;
 }
@@ -110,8 +98,6 @@ form.addEventListener('submit', async (event) => {
     $('error').hidden = true;
     const found = problem();
     if (found) return showError(...found);
-    const city = place.city();
-    const point = gps || city;
     submit.disabled = true;
     submit.textContent = t('جارٍ النشر…');
     try {
@@ -120,10 +106,10 @@ form.addEventListener('submit', async (event) => {
             body: {
                 kind: fields.kind.value, category: fields.category.value, title: fields.title.value,
                 description: fields.description.value, image: picture,
-                country: fields.country.value, city: fields.city.value, area: fields.area.value,
-                lat: point.lat, lng: point.lng, precise: Boolean(gps),
+                area: fields.area.value,
+                lat: gps.lat, lng: gps.lng, precise: true,
                 name: fields.name.value, phone: fields.phone.value,
-                whatsapp: fields.whatsapp.checked, call: fields.call.checked,
+                whatsapp: true, call: true, lang, open: fields.mode.value === 'public',
                 acceptTerms: true, website: fields.website.value, turnstile: turnstileToken, pushEndpoint: await ownEndpoint(),
             },
         });
@@ -132,6 +118,7 @@ form.addEventListener('submit', async (event) => {
         form.hidden = true;
         $('manage-link').value = manage;
         $('view').href = `/#p=${result.id}`;
+        if (fields.mode.value === 'private') $('alerts-box').replaceChildren(el('p', { class: 'muted small' }, t('فعّل التنبيه ليصلك طلب التواصل:')), alertButtons({ telegram: `/posts/${result.id}/telegram`, headers: { 'X-Manage-Token': result.token } }));
         $('done').hidden = false;
         $('done').focus();
     } catch (error) {
@@ -141,6 +128,17 @@ form.addEventListener('submit', async (event) => {
         if (widget !== undefined) window.turnstile.reset(widget);
     }
 });
+
+// ننبه من لديه إعلان قبل أن يعبّئ النموذج (الخادم هو من يفرض القاعدة)
+(async () => {
+    for (const entry of myPosts.all().filter((p) => !p.road).slice(0, 3)) {
+        const found = await api(`/posts/${entry.id}`, { headers: { 'X-Manage-Token': entry.token } }).catch(() => null);
+        if (found && !found.item.expired) {
+            $('has-post').hidden = false;
+            return;
+        }
+    }
+})();
 
 $('copy').addEventListener('click', () => copy($('manage-link').value, $('manage-link')));
 

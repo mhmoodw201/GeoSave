@@ -1,5 +1,5 @@
 // إعلاناتي: الحذف والتمديد باستخدام رموز الإدارة المحفوظة على الجهاز.
-import { $, api, el, toast, confirmAction, myPosts, kindBadge, placeText, titleText, t, isEnglish } from './ui.js';
+import { $, api, el, toast, confirmAction, myPosts, kindBadge, placeText, titleText, t, isEnglish, myAsks, icon } from './ui.js';
 import './tips.js';
 
 const list = $('list');
@@ -24,7 +24,7 @@ async function row(entry) {
     }
     const road = item?.kind === 'road';
     const statusText = () => t(item.hidden ? 'مخفي بسبب البلاغات' : item.expired ? 'انتهت مدته' : item.paused ? 'موقوف' : 'ظاهر للناس');
-    const stateText = () => t('{state} · طُلب التواصل {n} مرة', { state: statusText(), n: item.contacts });
+    const stateText = () => t('{state} · طلبات التواصل: {n}', { state: statusText(), n: item.contacts });
     const expiresText = (at) => t('ينتهي في {date}', { date: date.format(at) });
     const node = el('article', { class: 'panel' });
     const remove = el('button', { type: 'button', class: 'btn danger small' }, t(road ? 'وصلت الفزعة' : 'حذف'));
@@ -77,6 +77,7 @@ async function row(entry) {
         el('p', { class: 'muted' }, item ? placeText(item) : problem),
         item ? state : null,
         expires,
+        item && !item.open ? el('a', { class: 'btn primary block', href: `/chat#post=${entry.id}` }, icon('chat'), item.pending ? t('طلبات التواصل ({n})', { n: item.pending }) : t('طلبات التواصل')) : null,
         el('div', { class: 'row-actions' }, ...[item && !road && pause, item && renew, remove].filter(Boolean)),
     ].filter(Boolean));
     return node;
@@ -92,6 +93,14 @@ async function render() {
     list.replaceChildren(...(await Promise.all(entries.map(row))));
 }
 
+/** الطلبات التي أرسلتها لإعلانات الآخرين */
+function asks() {
+    const sent = myAsks.all();
+    $('asks').hidden = !sent.length;
+    $('asks-list').replaceChildren(...sent.map((ask) => el('a', { class: 'btn block', href: `/chat#r=${ask.id}`, dir: 'auto' }, icon('chat'), ask.title)));
+}
+
 importFromLink();
 render();
+asks();
 window.addEventListener('hashchange', () => { importFromLink(); render(); });
