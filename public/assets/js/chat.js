@@ -310,10 +310,10 @@ async function threadView(id, postId) {
         }
         const number = el('input', { type: 'tel', dir: 'ltr', inputmode: 'tel', autocomplete: 'tel', maxlength: 20, value: store.get('fazaa:me', {}).phone || '', 'aria-label': t('رقم الجوال') });
         const ok = el('button', { type: 'button', class: 'btn primary block' }, t('مشاركة رقمي'));
-        const box = dialog(t('مشاركة رقمي'), el('div', { class: 'body' }, el('h2', {}, t('رقم الجوال')), el('p', { class: 'muted small' }, t('اكتبه مع مفتاح الدولة، مثل +9665…')), number, ok));
+        const box = dialog(t('مشاركة رقمي'), el('div', { class: 'body' }, el('h2', {}, t('رقم الجوال')), el('p', { class: 'muted small' }, t('اكتبه كاملاً مع مفتاح دولتك، مثل +61…')), number, ok));
         ok.addEventListener('click', async () => {
             const digits = number.value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g, '').replace(/^(\+|00)/, '');
-            if (!/^[1-9]\d{7,14}$/.test(digits)) return toast(t('اكتبه مع مفتاح الدولة، مثل +9665…'));
+            if (!/^[1-9]\d{7,14}$/.test(digits)) return toast(t('اكتبه كاملاً مع مفتاح دولتك، مثل +61…'));
             ok.disabled = true;
             try {
                 await send({ type: 'phone', value: digits });

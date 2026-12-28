@@ -80,7 +80,7 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xd9]).toStr
 let phones = 0;
 const nextPhone = () => `05${String(10_000_000 + ++phones)}`;
 const sample = (extra = {}) => ({
-    kind: 'lend', category: 'tools', title: 'سُلَّم ألمنيوم طويل', description: 'للإعارة', country: 'SA', city: 'الرياض', area: 'النرجس',
+    kind: 'lend', category: 'tools', title: 'سُلَّم ألمنيوم طويل', description: 'للإعارة', country: 'SA', city: 'الرياض', area: 'النرجس', phoneCountry: 'SA',
     lat: 24.71361234, lng: 46.67531234, precise: true, name: 'أبو محمد', phone: nextPhone(), whatsapp: true, call: true, acceptTerms: true, ...extra,
 });
 const create = (extra, options) => call('/posts', { method: 'POST', body: sample(extra), ...options });
@@ -124,6 +124,23 @@ test('create, search by distance, hide phone until requested', async () => {
     // مدينة أخرى لا ترى الإعلان
     const far = await call('/posts?lat=21.4858&lng=39.1925&radius=50');
     assert.equal(far.data.items.length, 0);
+});
+
+test('the platform works worldwide: any country code, far from the known cities', async () => {
+    assert.equal(normalizePhone('0412 345 678', '61'), '61412345678');
+    assert.equal(normalizePhone('9123456789', '91'), '919123456789');
+    assert.equal(normalizePhone('919123456789', '91'), '919123456789');
+    assert.equal(normalizePhone('(415) 555-1234', '1'), '14155551234');
+    const sydney = { lat: -33.87, lng: 151.21, phone: '0412345678' };
+    assert.equal((await create({ ...sydney, phoneCountry: undefined })).status, 400);
+    const made = await create({ ...sydney, phoneCountry: 'AU', title: 'دراجة في سيدني' }, { });
+    assert.equal(made.status, 201, JSON.stringify(made.data));
+    const owner = await call(`/posts/${made.data.id}`, { headers: { 'X-Manage-Token': made.data.token } });
+    assert.deepEqual([owner.data.item.phone, owner.data.item.country, owner.data.item.city], ['61412345678', 'AU', '']);
+    // الاتصال من أستراليا نفسها مقبول ولو بعيداً عن مزوده
+    const perth = await call('/posts', { method: 'POST', body: { ...sample(), lat: -31.95, lng: 115.86, phone: '0412345679', phoneCountry: 'AU' }, headers: { 'X-Test-Geo': '-33.87,151.21,AU' } });
+    assert.equal(perth.status, 201, JSON.stringify(perth.data));
+    assert.deepEqual((await call('/where', { headers: { 'X-Test-Geo': '-33.87,151.21,AU' } })).data, { country: 'AU' });
 });
 
 test('location is required, and country and city come from it, not from the form', async () => {
@@ -222,7 +239,7 @@ test('pages are served with security headers', async () => {
 });
 
 const road = (extra = {}) => ({
-    kind: 'road', category: 'tire', country: 'SA', city: '', lat: 25.123456, lng: 45.654321, precise: true,
+    kind: 'road', category: 'tire', country: 'SA', city: '', phoneCountry: 'SA', lat: 25.123456, lng: 45.654321, precise: true,
     name: 'سالم', phone: nextPhone(), whatsapp: true, call: true, acceptTerms: true, ...extra,
 });
 

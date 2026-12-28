@@ -429,6 +429,11 @@ export const EN = {
 
     "التنقل السريع": "Quick navigation",
 
+    "مفتاح الدولة": "Country code",
+    "اختر الدولة": "Choose a country",
+    "اختر مفتاح دولة رقمك.": "Choose your number’s country code.",
+    "اكتبه كاملاً مع مفتاح دولتك، مثل +61…": "Include your country code, e.g. +61…",
+
     // رسائل الخادم
     'الإعلان غير موجود أو انتهت مدته.': 'This post does not exist or has expired.',
     'الإعلان غير موجود.': 'This post does not exist.',

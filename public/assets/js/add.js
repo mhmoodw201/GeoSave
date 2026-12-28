@@ -1,7 +1,8 @@
 // إضافة إعلان.
 import { CATEGORIES, CITY_KINDS, LIMITS } from './shared/data.js';
 import { normalizePhone } from './shared/text.js';
-import { $, api, el, icon, toast, copy, store, fillSelect, position, nearestCity, locatedText, myPosts, t } from './ui.js';
+import { dialPicker, detectCountry } from './country.js';
+import { $, api, el, icon, toast, copy, store, fillSelect, position, locatedText, myPosts, t } from './ui.js';
 import { lang } from './i18n.js';
 import './tips.js';
 import { ownEndpoint, alertButtons } from './push.js';
@@ -21,14 +22,14 @@ $('kind-options').replaceChildren(...Object.entries(CITY_KINDS).map(([value, lab
 fillSelect($('category'), [['', t('اختر…')], ...Object.entries(CATEGORIES).map(([value, label]) => [value, t(label)])]);
 
 /** مفتاح الدولة يتبع الموقع */
-const dial = () => (gps ? nearestCity(gps, Infinity).dial : '');
+const picker = dialPicker($('dial'));
 
 async function locate() {
     $('use-gps').disabled = true;
     $('where-status').textContent = t('جارٍ تحديد موقعك…');
     try {
         gps = await position();
-        $('dial').textContent = `+${dial()}`;
+        detectCountry(gps).then(picker.set);
         $('where-status').textContent = locatedText(gps);
     } catch (error) {
         $('where-status').textContent = error.message;
@@ -37,7 +38,6 @@ async function locate() {
     }
 }
 $('use-gps').addEventListener('click', locate);
-$('dial').textContent = '+';
 locate();
 
 /** يصغر الصورة ويعيد ترميزها (فتُحذف بيانات الموقع المخزنة داخلها) حتى تناسب الحد */
@@ -88,7 +88,8 @@ function problem() {
     if (fields.title.value.trim().length < 3) return ['اكتب عنواناً من 3 أحرف على الأقل.', fields.title];
     if (!fields.category.value) return ['اختر التصنيف.', fields.category];
     if (fields.name.value.trim().length < 2) return ['اكتب اسمك أو كنيتك.', fields.name];
-    if (!normalizePhone(fields.phone.value, dial())) return ['رقم الجوال غير صحيح.', fields.phone];
+    if (!picker.dial) return ['اختر مفتاح دولة رقمك.', $('dial').querySelector('select')];
+    if (!normalizePhone(fields.phone.value, picker.dial)) return ['رقم الجوال غير صحيح.', fields.phone];
     if (!fields.acceptTerms.checked) return ['وافق على الشروط للنشر.', fields.acceptTerms];
     return null;
 }
@@ -108,7 +109,7 @@ form.addEventListener('submit', async (event) => {
                 description: fields.description.value, image: picture,
                 area: fields.area.value,
                 lat: gps.lat, lng: gps.lng, precise: true,
-                name: fields.name.value, phone: fields.phone.value,
+                name: fields.name.value, phone: fields.phone.value, phoneCountry: picker.country,
                 whatsapp: true, call: true, lang, open: fields.mode.value === 'public',
                 acceptTerms: true, website: fields.website.value, turnstile: turnstileToken, pushEndpoint: await ownEndpoint(),
             },

@@ -24,6 +24,10 @@ export function normalizePhone(value, dial) {
     let phone = latinDigits(value).replace(/[\s\-().]/g, '');
     if (phone.startsWith('+')) phone = phone.slice(1);
     else if (phone.startsWith('00')) phone = phone.slice(2);
-    else if (!phone.startsWith(dial) || phone.length <= 9) phone = dial + phone.replace(/^0+/, '');
+    else {
+        // رقم محلي قد يبدأ بأرقام المفتاح نفسه (91 في الهند، 7 في كازاخستان)، فنعتبره دولياً إذا طال بما يكفي
+        const international = dial === '91' ? 12 : dial === '7' ? 11 : 10;
+        if (!phone.startsWith(dial) || phone.length < international) phone = dial + phone.replace(/^0+/, '');
+    }
     return /^[1-9]\d{7,14}$/.test(phone) ? phone : null;
 }

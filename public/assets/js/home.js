@@ -7,6 +7,7 @@ import {
 import { lang } from './i18n.js';
 import { createKeys, saveKeys } from './crypto.js';
 import './tips.js';
+import { detectCountry } from './country.js';
 import { isLive, liveChoice, setLive, onMove, located } from './live.js';
 import { pushSupported, isIos, pushPrefs, enablePush, disablePush, refreshPush, ownEndpoint } from './push.js';
 
@@ -39,7 +40,7 @@ function use(point) {
     state.point = point;
     const near = nearestCity(point);
     state.city = near && { country: near.country, city: near.city };
-    $('emergency').textContent = emergencyText(nearestCity(point, Infinity).country);
+    detectCountry(point).then((country) => { $('emergency').textContent = emergencyText(country); });
     $('where-status').textContent = locatedText(point);
     placeLabel();
 }

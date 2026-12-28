@@ -1,7 +1,8 @@
 // طلب فزعة: موقع دقيق، نوع العطل، ووسيلة تواصل.
 import { ROAD_PROBLEMS } from './shared/data.js';
 import { normalizePhone } from './shared/text.js';
-import { $, api, el, itemIcon, toast, copy, store, position, nearestCity, locatedText, myPosts, confirmAction, emergencyText, mapsLink, dialog, icon, t } from './ui.js';
+import { dialPicker, detectCountry } from './country.js';
+import { $, api, el, itemIcon, toast, copy, store, position, locatedText, myPosts, confirmAction, emergencyText, mapsLink, dialog, icon, t } from './ui.js';
 import { lang } from './i18n.js';
 import './tips.js';
 import { ownEndpoint, alertButtons } from './push.js';
@@ -18,8 +19,8 @@ $('problems').replaceChildren(...Object.entries(ROAD_PROBLEMS).map(([value, labe
     el('input', { type: 'radio', name: 'problem', value }), itemIcon('road', value), el('span', {}, t(label)))));
 
 /** مفتاح الدولة ورقم الطوارئ يتبعان الموقع */
-const near = () => (point ? nearestCity(point, Infinity) : null);
-$('dial').textContent = '+';
+const picker = dialPicker($('dial'));
+detectCountry(null).then(picker.set);
 fields.namedItem('name').value = me.name || '';
 fields.phone.value = me.phone || '';
 
@@ -28,8 +29,10 @@ async function locate() {
     $('where-status').textContent = t('جارٍ تحديد موقعك…');
     try {
         point = await position();
-        $('dial').textContent = `+${near().dial}`;
-        $('emergency').textContent = emergencyText(near().country);
+        detectCountry(point).then((country) => {
+            picker.set(country);
+            if (country) $('emergency').textContent = emergencyText(country);
+        });
         $('where-status').replaceChildren(locatedText(point), ' ', el('a', { href: mapsLink(point), target: '_blank', rel: 'noopener noreferrer' }, t('تأكد منه على الخريطة')));
     } catch (error) {
         point = null;
@@ -51,7 +54,8 @@ function problem() {
     if (!point) return ['اضغط «شارك موقعي» أولاً.', $('use-gps')];
     if (!fields.problem.value) return ['اختر نوع المشكلة.', form.querySelector('input[name=problem]')];
     if (fields.namedItem('name').value.trim().length < 2) return ['اكتب اسمك أو كنيتك.', fields.namedItem('name')];
-    if (!normalizePhone(fields.phone.value, near().dial)) return ['رقم الجوال غير صحيح.', fields.phone];
+    if (!picker.dial) return ['اختر مفتاح دولة رقمك.', $('dial').querySelector('select')];
+    if (!normalizePhone(fields.phone.value, picker.dial)) return ['رقم الجوال غير صحيح.', fields.phone];
     if (!fields.acceptTerms.checked) return ['وافق على مشاركة موقعك ورقمك.', fields.acceptTerms];
     return null;
 }
@@ -70,7 +74,7 @@ form.addEventListener('submit', async (event) => {
                 kind: 'road', category: fields.problem.value, description: fields.description.value,
                 area: '',
                 lat: point.lat, lng: point.lng, precise: true,
-                name: fields.namedItem('name').value, phone: fields.phone.value, whatsapp: true, call: true, lang, open: fields.mode.value === 'public',
+                name: fields.namedItem('name').value, phone: fields.phone.value, phoneCountry: picker.country, whatsapp: true, call: true, lang, open: fields.mode.value === 'public',
                 acceptTerms: true, website: fields.website.value, turnstile: turnstileToken, pushEndpoint: await ownEndpoint(),
             },
         });
