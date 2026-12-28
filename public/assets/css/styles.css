@@ -267,7 +267,8 @@ html[dir="rtl"] .wa-send .icon { transform: scaleX(-1); }
 .reveal { display: grid; gap: var(--s3); }
 
 /* النماذج */
-.form { gap: var(--s4); }
+.form { display: grid; gap: var(--s4); }
+.dialog .form { gap: var(--s3); }
 .form label, .field { display: grid; gap: 6px; font-weight: 600; }
 .form fieldset { border: 0; padding: 0; display: grid; gap: var(--s3); }
 /* الفاصل على عنوان القسم نفسه، لأن إطار fieldset يمر من منتصف العنوان */
@@ -300,7 +301,6 @@ html[dir="rtl"] .wa-send .icon { transform: scaleX(-1); }
 .brand-tile .icon { width: 26px; height: 26px; }
 .brand-tile.big { width: 72px; height: 72px; border-radius: 50%; }
 .brand-tile.big .icon { width: 36px; height: 36px; }
-.form.feedback { display: grid; gap: var(--s3); }
 .feedback .counter { justify-self: end; margin-top: calc(-1 * var(--s2)); }
 .thanks { display: grid; justify-items: center; gap: var(--s3); padding-block: var(--s4); text-align: center; }
 .trap { position: absolute; inset-inline-start: -9999px; width: 1px; height: 1px; overflow: hidden; }
@@ -347,6 +347,12 @@ html[dir="rtl"] .wa-send .icon { transform: scaleX(-1); }
 }
 @media (max-width: 350px) {
     .brand { font-size: 1.3rem; }
+    .wrap { padding-inline: var(--s3); }
+    .top nav .nav { min-width: 40px; padding-inline: var(--s1); }
+    .top nav .btn { flex: none; width: 40px; min-height: 40px; }
+    .place { gap: 6px; padding-inline: var(--s3); font-size: 0.875rem; }
+    .place > .icon:last-child { display: none; }
+    .place.live::after { inset-inline-start: 25px; }
     .choices.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
