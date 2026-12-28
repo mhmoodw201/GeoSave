@@ -226,20 +226,16 @@ function askForm(item, follow) {
     const me = store.get('fazaa:me', {});
     const name = el('input', { name: 'name', maxlength: 40, autocomplete: 'nickname', value: me.name || '', required: true });
     const note = el('input', { name: 'note', maxlength: 140, autocomplete: 'off', placeholder: t('مثال: معي اشتراك بطارية، أوصلك خلال 10 دقائق…') });
-    const gender = (value, label) => el('label', { class: 'choice' }, el('input', { type: 'radio', name: 'gender', value, checked: me.gender === value }), el('span', {}, t(label)));
     const distance = el('input', { type: 'checkbox', name: 'distance', checked: true });
     const submit = el('button', { type: 'submit', class: 'btn primary block' }, t('إرسال الطلب'));
     const form = el('form', { class: 'form ask-form' },
         el('label', {}, t('اسمك أو كنيتك'), name),
-        el('div', { class: 'choices genders' }, gender('m', 'ذكر'), gender('f', 'أنثى')),
         el('label', {}, t('ملاحظة (اختياري)'), note),
         item.precise ? el('label', { class: 'check' }, distance, el('span', {}, t('أظهر له كم أبعد عنه (لا نرسل موقعي)'))) : null,
         submit);
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const chosen = form.elements.gender.value;
         if (name.value.trim().length < 2) return toast(t('اكتب اسمك أو كنيتك.'));
-        if (!chosen) return toast(t('اختر: ذكر أو أنثى.'));
         submit.disabled = true;
         try {
             // مفتاحا التشفير: الخاص يبقى في هذا الجهاز
@@ -247,10 +243,10 @@ function askForm(item, follow) {
             const point = item.precise && distance.checked ? await position().catch(() => null) : null;
             const result = await api(`/posts/${item.id}/requests`, {
                 method: 'POST',
-                body: { name: name.value, gender: chosen, note: note.value, ...(point ? { lat: point.lat, lng: point.lng } : {}), lang, key: keys.publicKey, pushEndpoint: await ownEndpoint() },
+                body: { name: name.value, note: note.value, ...(point ? { lat: point.lat, lng: point.lng } : {}), lang, key: keys.publicKey, pushEndpoint: await ownEndpoint() },
             });
             await saveKeys(result.id, keys);
-            store.set('fazaa:me', { ...me, name: name.value.trim(), gender: chosen });
+            store.set('fazaa:me', { ...me, name: name.value.trim() });
             const ask = { id: result.id, token: result.token, postId: item.id, title: titleText(item) };
             const saved = myAsks.add(ask);
             follow(ask);
@@ -496,7 +492,7 @@ function alertsDialog() {
         select.value = String(prefs?.[name] || value);
         return { row: el('div', { class: 'alert-row' }, el('label', { class: 'check' }, check, el('span', {}, t(label))), select), check, select };
     };
-    const road = option('road', 'طلبات الفزعة في الطريق', [10, 25, 50, 100], 25);
+    const road = option('road', 'طلبات الفزعة القريبة', [10, 25, 50, 100], 25);
     const city = option('city', 'طلبات جيراني', [1, 3, 5, 10], 3);
     const save = el('button', { type: 'button', class: 'btn primary block' }, t(prefs ? 'حفظ وتحديث موقعي' : 'تفعيل الإشعارات'));
     save.addEventListener('click', async () => {

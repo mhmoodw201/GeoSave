@@ -86,7 +86,7 @@ const sample = (extra = {}) => ({
 });
 const create = (extra, options) => call('/posts', { method: 'POST', body: sample(extra), ...options });
 const newKey = () => { const e = createECDH('prime256v1'); e.generateKeys(); return e.getPublicKey('base64url'); };
-const ask = (postId, extra = {}, options) => call(`/posts/${postId}/requests`, { method: 'POST', body: { name: 'خالد', gender: 'm', note: '', key: newKey(), ...extra }, ...options });
+const ask = (postId, extra = {}, options) => call(`/posts/${postId}/requests`, { method: 'POST', body: { name: 'خالد', note: '', key: newKey(), ...extra }, ...options });
 const searchAt = (query = '') => call(`/posts?lat=24.714&lng=46.675&radius=5${query}`);
 
 test('phone and Arabic text normalization', () => {
@@ -151,6 +151,18 @@ test('the platform works worldwide: any country code, far from the known cities'
         if (city !== null) assert.equal(data.city, city, point);
     }
     assert.equal((await call('/where?lat=999&lng=0')).status, 400);
+});
+
+test('chat images: larger sealed messages are accepted, limited in size and number', async () => {
+    const made = (await create({ title: 'خيمة للإعارة' })).data;
+    const owner = { 'X-Manage-Token': made.token };
+    const asked = (await ask(made.id, {}, { from: '10.77.0.1' })).data;
+    await call(`/requests/${asked.id}/status`, { method: 'POST', body: { status: 'accepted' }, headers: owner });
+    const post = (sealed) => call(`/requests/${asked.id}/messages`, { method: 'POST', body: { sealed }, headers: owner });
+    assert.equal((await post('A'.repeat(200001))).status >= 400, true);
+    for (let i = 0; i < 15; i += 1) assert.equal((await post('A'.repeat(150000))).status, 201, `image ${i}`);
+    assert.equal((await post('A'.repeat(150000))).status, 429);
+    assert.equal((await post('A'.repeat(100))).status, 201);
 });
 
 test('emergency numbers: one verified number, or police and ambulance, never an invented one', () => {
@@ -283,19 +295,18 @@ test('road help: separate from the city section, expires in hours, location neve
 test('contact requests: owner accepts one, phone and location travel only when shared', async () => {
     const made = (await call('/posts', { method: 'POST', body: road({ phone: '0533300001' }) })).data;
     const owner = { 'X-Manage-Token': made.token };
-    assert.equal((await ask(made.id, { gender: 'x' })).status, 400);
     assert.equal((await ask(made.id, { note: 'www.spam.com' })).status, 400);
 
     const first = await ask(made.id, { lat: 25.2, lng: 45.654321, note: 'معي اشتراك' }, { from: '10.3.0.1' });
     assert.equal(first.status, 201, JSON.stringify(first.data));
     assert.equal((await ask(made.id, {}, { from: '10.3.0.1' })).status, 409);
-    const second = (await ask(made.id, { name: 'سارة', gender: 'f' })).data;
+    const second = (await ask(made.id, { name: 'سارة' })).data;
 
     assert.equal((await call(`/posts/${made.id}/requests`)).status, 403);
     const list = await call(`/posts/${made.id}/requests`, { headers: owner });
     assert.equal(list.data.items.length, 2);
     const row = list.data.items.find((r) => r.id === first.data.id);
-    assert.deepEqual([row.name, row.gender, row.status, row.distance], ['خالد', 'm', 'pending', 8.5]);
+    assert.deepEqual([row.name, row.gender, row.status, row.distance], ['خالد', undefined, 'pending', 8.5]);
     assert.equal(row.lat, undefined);
     assert.equal(row.token_hash, undefined);
     assert.equal((await call(`/posts/${made.id}`, { headers: owner })).data.item.pending, 2);

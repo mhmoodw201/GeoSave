@@ -2,6 +2,7 @@
 import { CATEGORIES, CITY_KINDS, LIMITS } from './shared/data.js';
 import { normalizePhone } from './shared/text.js';
 import { dialPicker, detectCountry } from './country.js';
+import { compressImage } from './compress.js';
 import { $, api, el, icon, toast, copy, store, fillSelect, position, locatedText, myPosts, t } from './ui.js';
 import { lang } from './i18n.js';
 import './tips.js';
@@ -40,25 +41,6 @@ async function locate() {
 $('use-gps').addEventListener('click', locate);
 locate();
 
-/** يصغر الصورة ويعيد ترميزها (فتُحذف بيانات الموقع المخزنة داخلها) حتى تناسب الحد */
-async function compress(file) {
-    const bitmap = await createImageBitmap(file);
-    const canvas = document.createElement('canvas');
-    for (const [size, quality] of [[960, 0.8], [800, 0.7], [640, 0.65], [480, 0.55], [360, 0.5]]) {
-        const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
-        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-        const context = canvas.getContext('2d');
-        context.fillStyle = '#fff';
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        let url = canvas.toDataURL('image/webp', quality);
-        if (!url.startsWith('data:image/webp')) url = canvas.toDataURL('image/jpeg', quality);
-        if ((url.length - url.indexOf(',')) * 0.75 <= LIMITS.imageBytes) return url;
-    }
-    throw new Error(t('الصورة كبيرة جداً'));
-}
-
 $('image').addEventListener('change', async () => {
     const file = $('image').files[0];
     picture = '';
@@ -66,7 +48,7 @@ $('image').addEventListener('change', async () => {
     $('upload-text').textContent = t(file ? 'تغيير الصورة' : 'أضف صورة للغرض');
     if (!file) return;
     try {
-        const url = await compress(file);
+        const url = await compressImage(file, LIMITS.imageBytes);
         picture = url.slice(url.indexOf(',') + 1);
         $('preview').src = url;
         $('preview').hidden = false;

@@ -1,6 +1,12 @@
 // تشفير المحادثة طرفاً لطرف: ECDH (P-256) ثم HKDF ثم AES-GCM. المفتاح الخاص لا يغادر الجهاز ولا يمكن تصديره.
 const encoder = new TextEncoder();
-const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+// على دفعات: الصور أكبر من أن تُمرر كلها وسيطاتٍ لدالة واحدة
+const binary = (data) => {
+    let out = '';
+    for (let i = 0; i < data.length; i += 8192) out += String.fromCharCode(...data.subarray(i, i + 8192));
+    return out;
+};
+const b64 = (bytes) => btoa(binary(new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const bytes = (value) => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
 const memory = new Map(); // بديل إن منع المتصفح التخزين (التصفح الخاص): تبقى حتى إغلاق الصفحة

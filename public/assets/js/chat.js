@@ -1,11 +1,14 @@
 // طلبات التواصل (لصاحب الإعلان) والمحادثة المشفرة (للطرفين). الرقم والموقع لا يظهران إلا بزر المشاركة.
-import { $, api, el, icon, toast, dialog, copy, store, position, mapsLink, confirmAction, myPosts, myAsks, genderText, titleText, since, t, isEnglish } from './ui.js';
+import { $, api, el, icon, toast, dialog, copy, store, position, mapsLink, confirmAction, myPosts, myAsks, titleText, since, t, isEnglish } from './ui.js';
 import './tips.js';
+import { fitToKeyboard } from './viewport.js';
+import { compressImage } from './compress.js';
 import { alertButtons, pushHeader, refreshPush } from './push.js';
 import { createKeys, saveKeys, loadKeys, sharedKey, seal, unseal, safetyCode } from './crypto.js';
 
 const root = $('chat');
 let timer;
+let release = () => {}; // يوقف متابعة الكيبورد عند مغادرة المحادثة
 let generation = 0;
 
 const clock = new Intl.DateTimeFormat(isEnglish ? 'en' : 'ar-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
@@ -21,7 +24,6 @@ const home = () => el('a', { class: 'btn primary', href: '/' }, t('العودة 
 const avatar = (name) => el('span', { class: 'avatar', 'aria-hidden': 'true' }, [...(name || '?').trim()][0] || '?');
 
 const about = (peer) => [
-    peer.gender && genderText(peer.gender),
     peer.distance !== null && peer.distance !== undefined && t('يبعد {n} كم', { n: peer.distance }),
 ].filter(Boolean).join(' · ');
 
@@ -94,8 +96,32 @@ async function requestsView(postId) {
 }
 
 // ---- المحادثة ----
+const PHOTO = /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/]+=*$/;
+const PHOTO_BYTES = 90 * 1024;
+
+/** صورة مستلمة: مموهة حتى يختار المستلم عرضها */
+function photo(source, mine) {
+    const image = el('img', { src: source, alt: t('صورة') });
+    const button = el('button', { type: 'button', class: mine ? 'photo' : 'photo hidden-photo' }, image,
+        mine ? null : el('span', { class: 'photo-cover' }, t('اضغط لعرض الصورة')));
+    button.addEventListener('click', () => {
+        if (button.classList.contains('hidden-photo')) {
+            button.classList.remove('hidden-photo');
+            button.querySelector('.photo-cover').remove();
+            return;
+        }
+        const close = el('button', { type: 'button', class: 'btn block' }, t('إغلاق'));
+        const box = dialog(t('صورة'), el('div', { class: 'body photo-view' }, el('img', { src: source, alt: t('صورة') }), close));
+        close.addEventListener('click', () => box.close());
+    });
+    return button;
+}
+
 /** محتوى الرسالة بعد فك التشفير. نتحقق منه هنا لأن الخادم لا يراه */
-function content(message) {
+function content(message, mine) {
+    if (message?.type === 'image' && typeof message.value === 'string' && message.value.length <= 140000 && PHOTO.test(message.value)) {
+        return [photo(message.value, mine)];
+    }
     if (message?.type === 'location') {
         const [lat, lng] = String(message.value).split(',').map(Number);
         if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
@@ -147,12 +173,33 @@ async function threadView(id, postId) {
     const attach = el('button', { type: 'button', class: 'wa-icon', id: 'attach', 'aria-label': t('مشاركة'), 'aria-expanded': 'false' }, icon('plus'));
     const shareLocation = el('button', { type: 'button', id: 'share-my-location' }, el('span', { class: 'bg-location' }, icon('pin')), t('مشاركة موقعي'));
     const sharePhone = el('button', { type: 'button', id: 'share-my-phone' }, el('span', { class: 'bg-phone' }, icon('phone')), t('مشاركة رقمي'));
-    const tray = el('div', { class: 'wa-tray', hidden: true }, shareLocation, sharePhone);
+    const picker = el('input', { type: 'file', accept: 'image/*', id: 'photo-input', hidden: true });
+    const sharePhoto = el('button', { type: 'button', id: 'share-photo' }, el('span', { class: 'bg-photo' }, icon('camera')), t('إرسال صورة'));
+    const tray = el('div', { class: 'wa-tray', hidden: true }, sharePhoto, shareLocation, sharePhone, picker);
     const form = el('form', { class: 'wa-composer', hidden: true }, attach, input, sendButton);
+    const jump = el('button', { type: 'button', class: 'wa-jump', hidden: true, 'aria-label': t('آخر الرسائل') }, icon('down'));
+    const scroller = el('div', { class: 'wa-body' }, messages, jump);
+
+    // هل المستخدم عند آخر الرسائل؟ عندها نبقيه هناك حتى لو تغير ارتفاع الشاشة
+    let pinned = true;
+    const toBottom = () => {
+        messages.scrollTop = messages.scrollHeight;
+        pinned = true;
+        jump.hidden = true;
+        jump.classList.remove('new');
+    };
+    messages.addEventListener('scroll', () => {
+        pinned = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 80;
+        jump.hidden = pinned;
+        if (pinned) jump.classList.remove('new');
+    }, { passive: true });
+    jump.addEventListener('click', toBottom);
 
     const showTray = (show) => {
         tray.hidden = !show;
         attach.setAttribute('aria-expanded', String(show));
+        if (show) input.blur(); // يخفي الكيبورد ليظهر الشريط كاملاً
+        if (pinned) toBottom();
     };
 
     let loading = Promise.resolve();
@@ -163,7 +210,8 @@ async function threadView(id, postId) {
         if (!cipher) throw new Error(t('لم يفتح الطرف الآخر المحادثة بعد. انتظر قليلاً.'));
         const sealed = await seal(cipher, message, `${id}|${data.role}`);
         await api(`/requests/${id}/messages`, { method: 'POST', body: { sealed }, headers });
-        await load();
+        // وصلت الرسالة للخادم؛ تعثر التحديث بعدها لا يعني فشل الإرسال، والاستطلاع يعيده
+        await load().catch(() => {});
     }
 
     async function fetchThread() {
@@ -174,8 +222,9 @@ async function threadView(id, postId) {
             peerKey = data.peerKey;
             cipher = await sharedKey(keys.privateKey, peerKey);
         }
-        const nearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 120;
+        const follow = pinned;
         let added = false;
+        const place = (node) => messages.insertBefore(node, messages.querySelector('.bubble.sending'));
         for (const message of data.messages) {
             if (message.id <= last) continue;
             // رسائل وصلت قبل مفتاح الطرف الآخر تُعاد لاحقاً
@@ -185,23 +234,29 @@ async function threadView(id, postId) {
             const label = dayLabel(message.createdAt);
             if (label !== lastDay) {
                 lastDay = label;
-                messages.append(el('p', { class: 'wa-day' }, label));
+                place(el('p', { class: 'wa-day' }, label));
             }
-            const tail = messages.lastElementChild?.classList.contains(message.mine ? 'mine' : 'theirs') ? '' : ' tail';
-            messages.append(el('div', { class: `bubble ${message.mine ? 'mine' : 'theirs'}${tail}`, 'data-id': message.id },
-                ...content(plain),
+            const waiting = messages.querySelector('.bubble.sending');
+            const before = waiting ? waiting.previousElementSibling : messages.lastElementChild;
+            const tail = before?.classList.contains(message.mine ? 'mine' : 'theirs') ? '' : ' tail';
+            // وصلت رسالتي من الخادم: تحل محل النسخة المؤقتة
+            if (message.mine) [...messages.querySelectorAll('.bubble.sending')].find((b) => b.payload === plain?.value)?.remove();
+            place(el('div', { class: `bubble ${message.mine ? 'mine' : 'theirs'}${tail}`, 'data-id': message.id },
+                ...content(plain, message.mine),
                 el('span', { class: 'meta' }, clock.format(message.createdAt), message.mine ? el('span', { class: 'tick' }, icon('check')) : null)));
             last = message.id;
             added = true;
         }
         // علامتان عندما تصل الرسالة للطرف الآخر
-        for (const bubble of messages.querySelectorAll('.bubble.mine:not(.read)')) {
+        for (const bubble of messages.querySelectorAll('.bubble.mine[data-id]:not(.read)')) {
             if (Number(bubble.dataset.id) > data.peerRead) continue;
             bubble.classList.add('read');
             bubble.querySelector('.tick').replaceChildren(icon('checks'));
         }
-        if (added && (nearBottom || data.messages.at(-1).mine)) messages.scrollTop = messages.scrollHeight;
         render();
+        if (!added) return;
+        if (follow || data.messages.at(-1).mine) toBottom();
+        else jump.classList.add('new');
     }
 
     function render() {
@@ -259,32 +314,70 @@ async function threadView(id, postId) {
     });
 
     const grow = () => {
-        input.rows = Math.min(4, input.value.split('\n').length + Math.floor(input.value.length / 34));
+        input.style.height = 'auto';
+        input.style.height = `${Math.min(input.scrollHeight + 2, 128)}px`;
+        form.classList.toggle('blank', !input.value.trim());
+        if (pinned) toBottom();
     };
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    let outbox = Promise.resolve(); // الرسائل تُرسل بالترتيب دون انتظار المستخدم
+
     input.addEventListener('input', grow);
     input.addEventListener('focus', () => showTray(false));
+    // على الجوال زر الإدخال سطر جديد (كالتطبيقات المعروفة)، وعلى الحاسوب إرسال
     input.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        if (!touch && event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
             event.preventDefault();
             form.requestSubmit();
         }
     });
-    form.addEventListener('submit', async (event) => {
+    // لمس زر الإرسال لا يغلق الكيبورد
+    sendButton.addEventListener('pointerdown', (event) => event.preventDefault());
+    messages.addEventListener('click', () => { if (!tray.hidden) showTray(false); });
+    form.addEventListener('submit', (event) => {
         event.preventDefault();
         const text = input.value.trim();
         if (!text) return;
         if (hasLink(text)) return toast(t('لا يُسمح بالروابط داخل المحادثة.'));
         input.value = '';
         grow();
-        sendButton.disabled = true;
-        try {
-            await send({ type: 'text', value: text });
-        } catch (error) {
-            input.value = text;
+        queue({ type: 'text', value: text }, el('p', { dir: 'auto' }, text), () => {
+            input.value = input.value ? `${text}\n${input.value}` : text;
             grow();
-            toast(error.message);
+        });
+    });
+    // تظهر الرسالة فوراً بعلامة «قيد الإرسال»، وتُرسل بالترتيب
+    function queue(message, preview, undo) {
+        const draft = el('div', { class: 'bubble mine sending' }, preview, el('span', { class: 'meta' }, clock.format(Date.now()), icon('clock')));
+        draft.payload = message.value;
+        messages.append(draft);
+        toBottom();
+        outbox = outbox.then(async () => {
+            try {
+                await send(message);
+                draft.remove();
+            } catch (error) {
+                draft.remove();
+                undo?.();
+                toast(error.message);
+            }
+        });
+    }
+    sharePhoto.addEventListener('click', () => picker.click());
+    picker.addEventListener('change', async () => {
+        const file = picker.files[0];
+        picker.value = '';
+        if (!file) return;
+        showTray(false);
+        let value;
+        try {
+            // إعادة الترميز تحذف بيانات الموقع والجهاز المخزنة داخل الصورة
+            value = await compressImage(file, PHOTO_BYTES);
+        } catch {
+            return toast(t('تعذرت قراءة الصورة. جرّب صورة أخرى بصيغة JPG أو PNG.'));
         }
-        sendButton.disabled = false;
+        if (!cipher) return toast(t('لم يفتح الطرف الآخر المحادثة بعد. انتظر قليلاً.'));
+        queue({ type: 'image', value }, photo(value, true));
     });
     attach.addEventListener('click', () => showTray(tray.hidden));
     shareLocation.addEventListener('click', async () => {
@@ -327,9 +420,12 @@ async function threadView(id, postId) {
     });
 
     document.body.classList.add('in-chat');
-    root.replaceChildren(el('div', { class: 'wa' },
+    const screen = el('div', { class: 'wa' },
         el('header', { class: 'wa-head' }, back, who, menuButton),
-        messages, status, tray, form));
+        scroller, status, tray, form);
+    root.replaceChildren(screen);
+    form.classList.add('blank');
+    release = fitToKeyboard(screen, () => { if (pinned) toBottom(); });
     try {
         await load();
     } catch (error) {
@@ -343,6 +439,8 @@ async function threadView(id, postId) {
 function route() {
     clearTimeout(timer);
     generation += 1;
+    release();
+    release = () => {};
     document.body.classList.remove('in-chat');
     const params = new URLSearchParams(location.hash.slice(1));
     const id = /^[0-9a-f-]{36}$/;
