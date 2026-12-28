@@ -4,15 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>شروط الاستخدام — فزعة</title>
-    <meta name="description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر من جيرانك، واطلب الفزعة في الطريق، مجاناً.">
+    <meta name="description" content="الناس للناس: منصة مجانية بلا تسجيل. استعِر وأعِر من حولك، اطلب خدمة أو قدّمها، وإذا تعطلت في الطريق اطلب الفزعة ممن هم قريبون منك.">
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#111d1d" media="(prefers-color-scheme: dark)">
     <meta property="og:title" content="شروط الاستخدام — فزعة">
-    <meta property="og:description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر من جيرانك، واطلب الفزعة في الطريق، مجاناً.">
+    <meta property="og:description" content="الناس للناس: منصة مجانية بلا تسجيل. استعِر وأعِر من حولك، اطلب خدمة أو قدّمها، وإذا تعطلت في الطريق اطلب الفزعة ممن هم قريبون منك.">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     <link rel="preload" href="/assets/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <script src="/assets/js/boot.js"></script>
     <link rel="stylesheet" href="/assets/css/styles.css">
     <script type="module" src="/assets/js/static.js"></script>
 </head>
@@ -29,6 +30,7 @@
     </header>
     <main id="main" class="wrap">
         <article class="narrow legal">
+        <div data-only="ar">
         <h1>شروط الاستخدام</h1>
         <p><strong>فزعة</strong> خدمة مجانية تعرّف الناس ببعضهم للإعارة وتقديم المساعدة. لا بيع فيها ولا تأجير، ولا يجوز طلب مقابل مالي. باستخدامها توافق على ما يلي.</p>
         <h2>دور المنصة</h2>
@@ -42,13 +44,29 @@
         <p>ليست بديلاً عن الطوارئ أو المساعدة المهنية، ولا نضمن أن أحداً سيصل. صاحب الطلب يشارك موقعه باختياره، ومن يساعد يفعل ذلك على مسؤوليته.</p>
         <h2>نصائح للأمان</h2>
         <ul><li>التق في مكان عام أو مع شخص تثق به.</li><li>صوّر الغرض عند التسليم والإرجاع.</li><li>لا تحوّل أي مبلغ مقدماً لشخص لا تعرفه.</li></ul>
+        </div>
+        <div data-only="en">
+        <h1>Terms of use</h1>
+        <p><strong>Fazaa</strong> is a free service that connects people to lend items and help each other. Nothing is sold or rented, and asking for payment is not allowed. By using it you agree to the following.</p>
+        <h2>What the platform does</h2>
+        <p>It only displays posts and lets people contact each other. It is not a party to any agreement, receives no money, does not inspect items, and does not verify users or posts.</p>
+        <h2>Liability</h2>
+        <p>To the fullest extent your local laws allow, the platform is not liable for any loss, damage, theft, injury, fraud or compensation arising from dealings between users. Agreeing, handing over and returning are the responsibility of the two parties.</p>
+        <h2>What you may not post</h2>
+        <ul><li>Weapons, dangerous materials, drugs and medicines.</li><li>Stolen or counterfeit goods, and animals.</li><li>Offensive, indecent or political content, or other people's numbers or data.</li><li>Selling, renting or asking for any payment.</li><li>Links or contact numbers inside the text, and duplicate posts.</li><li>Anything against the laws of your country.</li></ul>
+        <p>A post is hidden automatically after repeated reports, and the moderator may delete any post.</p>
+        <h2>Roadside help</h2>
+        <p>It does not replace emergency services or professional help, and we cannot promise anyone will arrive. The requester chooses to share their location, and helpers act at their own risk.</p>
+        <h2>Safety tips</h2>
+        <ul><li>Meet in a public place or with someone you trust.</li><li>Photograph the item when handing it over and when it is returned.</li><li>Never send money in advance to someone you do not know.</li></ul>
+        </div>
         </article>
     </main>
     <footer class="foot">
         <div class="wrap">
-            <p><strong translate="no">فزعة</strong> مجانية بالكامل: بلا رسوم ولا مقابل ولا حسابات.</p>
-            <p class="muted">المنصة وسيط للتعارف بين الجيران فقط، وليست طرفاً في أي اتفاق ولا تتحمل أي ضياع أو تلف أو تعويض.</p>
-            <p><a href="/terms">شروط الاستخدام</a> · <a href="/privacy">الخصوصية</a></p>
+            <p class="quote">«المؤمن للمؤمن كالبنيان يشدّ بعضه بعضاً»</p>
+            <p class="muted">مجانية بالكامل. المنصة وسيط فقط ولا تتحمل أي ضياع أو تلف.</p>
+            <p class="foot-links"><a href="/terms">شروط الاستخدام</a><a href="/privacy">الخصوصية</a></p>
         </div>
     </footer>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>

@@ -4,15 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>الخصوصية — فزعة</title>
-    <meta name="description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر من جيرانك، واطلب الفزعة في الطريق، مجاناً.">
+    <meta name="description" content="الناس للناس: منصة مجانية بلا تسجيل. استعِر وأعِر من حولك، اطلب خدمة أو قدّمها، وإذا تعطلت في الطريق اطلب الفزعة ممن هم قريبون منك.">
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#111d1d" media="(prefers-color-scheme: dark)">
     <meta property="og:title" content="الخصوصية — فزعة">
-    <meta property="og:description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر من جيرانك، واطلب الفزعة في الطريق، مجاناً.">
+    <meta property="og:description" content="الناس للناس: منصة مجانية بلا تسجيل. استعِر وأعِر من حولك، اطلب خدمة أو قدّمها، وإذا تعطلت في الطريق اطلب الفزعة ممن هم قريبون منك.">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     <link rel="preload" href="/assets/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <script src="/assets/js/boot.js"></script>
     <link rel="stylesheet" href="/assets/css/styles.css">
     <script type="module" src="/assets/js/static.js"></script>
 </head>
@@ -29,6 +30,7 @@
     </header>
     <main id="main" class="wrap">
         <article class="narrow legal">
+        <div data-only="ar">
         <h1>سياسة الخصوصية</h1>
         <p>لا توجد حسابات ولا كلمات مرور ولا إعلانات تتبع.</p>
         <h2>ما نخزنه</h2>
@@ -48,13 +50,35 @@
         <p>نحفظ في متصفحك فقط رموز إدارة إعلاناتك وآخر مدينة اخترتها، واسمك ورقمك لتسريع طلبك القادم. موقعك أثناء البحث يُستخدم لحساب المسافة ولا يُخزن.</p>
         <h2>الاستضافة</h2>
         <p>تعمل المنصة على Cloudflare، وقد تعالج بيانات الاتصال وفق سياستها.</p>
+        </div>
+        <div data-only="en">
+        <h1>Privacy policy</h1>
+        <p>There are no accounts, no passwords and no tracking ads.</p>
+        <h2>What we store</h2>
+        <ul>
+            <li>What you write in a post: title, description, photo, city, neighbourhood, name and mobile number.</li>
+            <li>An approximate location (about 100 m) for neighbour posts, an <strong>exact location</strong> for roadside requests, and how many times your contact was requested.</li>
+            <li>A hashed fingerprint of your internet address to prevent abuse. Rate-limit records are cleared regularly; the one attached to a report stays until the post is deleted.</li>
+        </ul>
+        <h2>Alerts (optional)</h2>
+        <p>If you turn them on we store the notification address your browser issues and its encryption keys, an approximate location (about 1 km), your chosen distance and language. Messages pass through your browser's push service (such as Google, Apple or Mozilla) encrypted, and contain no phone number or exact location. This is deleted as soon as you turn alerts off, or after 90 days without a visit.</p>
+        <p>If the moderator blocks a number for breaking the rules, we keep only a fingerprint of it to stop it returning. We also remove metadata (including where a photo was taken) from photos.</p>
+        <h2>Who sees your number</h2>
+        <p>Your number does not appear in search lists, but any visitor who taps “Contact” can see it. Do not publish a number you do not want people to reach you on.</p>
+        <h2>Deletion</h2>
+        <p>Delete your post at any time from “My posts” or with the management link. “Help arrived” deletes a roadside request and your location. Roadside requests disappear after 6 hours and neighbour posts after 60 days, then they are erased.</p>
+        <h2>On your device</h2>
+        <p>Your browser alone stores your post management tokens, your last chosen city, your language and theme, and your name and number to speed up your next request. Your location while searching is used to compute distance and is not stored.</p>
+        <h2>Hosting</h2>
+        <p>The platform runs on Cloudflare, which may process connection data under its own policy.</p>
+        </div>
         </article>
     </main>
     <footer class="foot">
         <div class="wrap">
-            <p><strong translate="no">فزعة</strong> مجانية بالكامل: بلا رسوم ولا مقابل ولا حسابات.</p>
-            <p class="muted">المنصة وسيط للتعارف بين الجيران فقط، وليست طرفاً في أي اتفاق ولا تتحمل أي ضياع أو تلف أو تعويض.</p>
-            <p><a href="/terms">شروط الاستخدام</a> · <a href="/privacy">الخصوصية</a></p>
+            <p class="quote">«المؤمن للمؤمن كالبنيان يشدّ بعضه بعضاً»</p>
+            <p class="muted">مجانية بالكامل. المنصة وسيط فقط ولا تتحمل أي ضياع أو تلف.</p>
+            <p class="foot-links"><a href="/terms">شروط الاستخدام</a><a href="/privacy">الخصوصية</a></p>
         </div>
     </footer>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>

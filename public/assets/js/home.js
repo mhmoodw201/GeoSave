@@ -1,8 +1,8 @@
 // الرئيسية: تحديد المكان، البحث، عرض التفاصيل، والتواصل.
 import { CATEGORIES, CITY_KINDS, ROAD_PROBLEMS, RADII, ROAD_RADII } from './shared/data.js';
 import {
-    $, api, el, icon, toast, dialog, copy, store, fillSelect, countryCity, position, nearestCity,
-    statusText, kindBadge, distanceText, placeText, emergencyText, mapsLink, since, myPosts,
+    $, api, el, icon, itemIcon, countText, toast, dialog, copy, store, fillSelect, countryCity, position, nearestCity,
+    kindBadge, distanceText, placeText, emergencyText, mapsLink, since, myPosts, titleText, t,
 } from './ui.js';
 import './tips.js';
 import { pushSupported, isIos, pushPrefs, enablePush, disablePush, refreshPush } from './push.js';
@@ -16,15 +16,22 @@ const isRoad = () => state.section === 'road';
 
 const radii = () => store.get('fazaa:radius', {})[state.section] || (isRoad() ? 25 : 5);
 function fillFilters() {
-    fillSelect($('radius'), (isRoad() ? ROAD_RADII : RADII).map((r) => [r, `${r} كم`]), radii());
-    fillSelect($('category'), isRoad() ? [['', 'كل الأعطال'], ...Object.entries(ROAD_PROBLEMS)] : [['', 'كل التصنيفات'], ...Object.entries(CATEGORIES)]);
+    fillSelect($('radius'), (isRoad() ? ROAD_RADII : RADII).map((r) => [r, t('{n} كم', { n: r })]), radii());
+    fillSelect($('category'), [['', t(isRoad() ? 'كل الأعطال' : 'كل التصنيفات')], ...Object.entries(isRoad() ? ROAD_PROBLEMS : CATEGORIES).map(([value, label]) => [value, t(label)])]);
 }
 const place = countryCity($('country'), $('city'), saved, () => useCity());
+
+/** سطر المكان المختصر: المدينة والمسافة */
+function placeLabel() {
+    const where = state.gps ? (state.city ? t('موقعي في {city}', { city: t(state.city.city) }) : t('موقعي الحالي')) : t($('city').value);
+    $('place-label').textContent = t('{where} · {n} كم', { where, n: $('radius').value });
+}
 
 function savePlace() {
     store.set('fazaa:place', { country: $('country').value, city: $('city').value });
     store.set('fazaa:radius', { ...store.get('fazaa:radius', {}), [state.section]: $('radius').value });
     $('emergency').textContent = emergencyText($('country').value);
+    placeLabel();
 }
 
 function useCity() {
@@ -32,14 +39,14 @@ function useCity() {
     state.gps = false;
     state.point = { lat: city.lat, lng: city.lng };
     state.city = { country: $('country').value, city: city.name };
-    $('where-status').textContent = `نعرض القريب من وسط ${city.name}. للدقة اضغط «استخدم موقعي».`;
+    $('where-status').textContent = '';
     savePlace();
     search();
 }
 
 async function useGps() {
     $('use-gps').disabled = true;
-    $('where-status').textContent = 'جارٍ تحديد موقعك…';
+    $('where-status').textContent = t('جارٍ تحديد موقعك…');
     try {
         state.point = await position();
         state.gps = true;
@@ -47,7 +54,7 @@ async function useGps() {
         if (near) place.set(near.country, near.city);
         state.city = near && { country: near.country, city: near.city };
         savePlace();
-        $('where-status').textContent = near ? `نعرض القريب من موقعك في ${near.city}.` : 'نعرض القريب من موقعك.';
+        $('where-status').textContent = '';
         search();
     } catch (error) {
         useCity();
@@ -59,11 +66,17 @@ async function useGps() {
 
 function picture(item) {
     const holder = el('div', { class: `thumb ${item.kind}` });
-    const fallback = () => holder.replaceChildren(icon({ road: 'alert', request: 'search', service: 'user' }[item.kind] || 'box'));
+    const fallback = () => holder.replaceChildren(itemIcon(item.kind, item.category));
     if (!item.image) fallback();
     else holder.append(el('img', { src: item.image, alt: '', width: 480, height: 360, loading: 'lazy', onerror: fallback }));
     return holder;
 }
+
+const fact = (name, text) => text && el('span', { class: 'fact' }, icon(name), text);
+/** المسافة ثم الحي (أو المدينة) ثم الوقت */
+const facts = (item) => el('p', { class: 'facts' },
+    fact('pin', [distanceText(item), item.area || t(item.city)].filter(Boolean).join(' · ')),
+    fact('clock', since(item.createdAt)));
 
 function card(item) {
     return el('article', { class: 'card' },
@@ -71,9 +84,8 @@ function card(item) {
             picture(item),
             el('div', { class: 'card-body' },
                 kindBadge(item.kind),
-                el('h3', {}, item.title),
-                el('p', { class: 'muted small' }, [distanceText(item), placeText(item), since(item.createdAt)].filter(Boolean).join(' · ')),
-                el('p', { class: 'price' }, statusText(item)))));
+                el('h3', { dir: 'auto' }, titleText(item)),
+                facts(item))));
 }
 
 function emptyState(title, text, action) {
@@ -85,7 +97,7 @@ async function load(append = false, quiet = false) {
     more.hidden = true;
     if (!append && !quiet) {
         grid.setAttribute('aria-busy', 'true');
-        $('count').textContent = 'جارٍ البحث…';
+        $('count').textContent = t('جارٍ البحث…');
     }
     const params = new URLSearchParams({
         lat: state.point.lat.toFixed(3), lng: state.point.lng.toFixed(3), radius: $('radius').value, page: state.page,
@@ -107,11 +119,10 @@ async function load(append = false, quiet = false) {
         else if (cards.length) grid.replaceChildren(...cards);
         else {
             grid.replaceChildren(isRoad()
-                ? emptyState('ما فيه طلبات طريق قريبة', 'الحمد لله على السلامة. ارجع هنا وقت ما تكون على الطريق.')
-                : emptyState('ما فيه إعلانات قريبة', 'وسّع المسافة، أو كن أول من يضيف طلباً في حيّك.',
-                    el('a', { class: 'btn primary', href: '/add' }, 'أضف')));
+                ? emptyState(t('ما فيه طلبات طريق قريبة'), t('الحمد لله على السلامة. ارجع هنا وقت ما تكون على الطريق.'))
+                : emptyState(t('ما فيه إعلانات قريبة'), t('وسّع المسافة، أو كن أول من يضيف طلباً في حيّك.')));
         }
-        $('count').textContent = data.total ? `${data.total} ${isRoad() ? 'طلب' : 'إعلان'} ضمن ${$('radius').value} كم` : '';
+        $('count').textContent = data.total ? countText(data.total, isRoad() ? ['طلب', 'طلبان', 'طلبات', 'طلباً'] : ['إعلان', 'إعلانان', 'إعلانات', 'إعلاناً'], isRoad() ? ['request', 'requests'] : ['post', 'posts']) : '';
         more.hidden = !data.hasMore;
     } catch (error) {
         if (request !== state.request || quiet) return;
@@ -121,8 +132,8 @@ async function load(append = false, quiet = false) {
             toast(error.message);
         } else {
             $('count').textContent = '';
-            grid.replaceChildren(emptyState('تعذر التحميل', error.message,
-                el('button', { type: 'button', class: 'btn', onclick: () => search() }, 'إعادة المحاولة')));
+            grid.replaceChildren(emptyState(t('تعذر التحميل'), error.message,
+                el('button', { type: 'button', class: 'btn', onclick: () => search() }, t('إعادة المحاولة'))));
         }
     } finally {
         if (request === state.request) grid.removeAttribute('aria-busy');
@@ -132,25 +143,25 @@ async function load(append = false, quiet = false) {
 function search() {
     if (!state.point) return;
     state.page = 1;
+    $('search-toggle').classList.toggle('on', Boolean(form.elements.q.value.trim() || form.elements.category.value || state.kind));
     load();
 }
 
 function contactSection(item) {
     const box = el('div', { class: 'contact' });
-    const show = el('button', { type: 'button', class: 'btn primary block' }, 'إظهار التواصل');
+    const show = el('button', { type: 'button', class: 'btn primary block' }, icon('chat'), t('تواصل'));
     show.addEventListener('click', async () => {
         show.disabled = true;
         try {
             const c = await api(`/posts/${item.id}/contact`, { method: 'POST' });
-            const message = encodeURIComponent(`السلام عليكم، شفت إعلانك "${item.title}" في فزعة.`);
-            const number = el('input', { readonly: true, dir: 'ltr', value: `+${c.phone}`, 'aria-label': 'رقم التواصل' });
+            const message = encodeURIComponent(t('السلام عليكم، شفت إعلانك "{title}" في فزعة.', { title: titleText(item) }));
+            const number = el('input', { readonly: true, dir: 'ltr', value: `+${c.phone}`, 'aria-label': t('رقم التواصل') });
             box.replaceChildren(...[
-                el('p', {}, `تواصل مع ${c.name}`),
-                c.lat !== undefined && el('a', { class: 'btn block', href: mapsLink(c), target: '_blank', rel: 'noopener noreferrer' }, icon('pin'), 'افتح موقعه في الخرائط'),
                 el('div', { class: 'row-actions' },
-                    c.whatsapp && el('a', { class: 'btn whatsapp', href: `https://wa.me/${c.phone}?text=${message}`, target: '_blank', rel: 'noopener noreferrer' }, icon('chat'), 'واتساب'),
-                    c.call && el('a', { class: 'btn primary', href: `tel:+${c.phone}` }, icon('phone'), 'اتصال')),
-                el('div', { class: 'number' }, number, el('button', { type: 'button', class: 'btn small', onclick: () => copy(number.value, number) }, 'نسخ')),
+                    c.whatsapp && el('a', { class: 'btn whatsapp', href: `https://wa.me/${c.phone}?text=${message}`, target: '_blank', rel: 'noopener noreferrer' }, icon('chat'), t('واتساب')),
+                    c.call && el('a', { class: 'btn primary', href: `tel:+${c.phone}` }, icon('phone'), t('اتصال'))),
+                c.lat !== undefined && el('a', { class: 'btn block', href: mapsLink(c), target: '_blank', rel: 'noopener noreferrer' }, icon('pin'), t('افتح موقعه في الخرائط')),
+                el('div', { class: 'number' }, number, el('button', { type: 'button', class: 'btn small', onclick: () => copy(number.value, number) }, t('نسخ'))),
             ].filter(Boolean));
         } catch (error) {
             toast(error.message);
@@ -161,26 +172,63 @@ function contactSection(item) {
     return box;
 }
 
-function reportSection(item) {
-    const reason = el('select', { 'aria-label': 'سبب البلاغ' },
-        ...['إعلان مخالف أو مسيء', 'احتيال أو طلب مقابل مالي', 'رقم لا يخص المعلن', 'غير متوفر'].map((r) => el('option', {}, r)));
-    const send = el('button', { type: 'button', class: 'btn small' }, 'إرسال البلاغ');
+function reportPanel(item) {
+    // القيمة تُرسل بالعربية ليقرأها المشرف، والنص المعروض بلغة الزائر
+    const reason = el('select', { 'aria-label': t('سبب البلاغ') },
+        ...['إعلان مخالف أو مسيء', 'احتيال أو طلب مقابل مالي', 'رقم لا يخص المعلن', 'غير متوفر'].map((r) => el('option', { value: r }, t(r))));
+    const send = el('button', { type: 'button', class: 'btn small' }, t('إرسال البلاغ'));
     send.addEventListener('click', async () => {
         send.disabled = true;
         try {
             await api(`/posts/${item.id}/report`, { method: 'POST', body: { reason: reason.value } });
-            send.textContent = 'وصلنا بلاغك';
+            send.textContent = t('وصلنا بلاغك');
         } catch (error) {
             toast(error.message);
             send.disabled = false;
         }
     });
-    return el('details', { class: 'report' }, el('summary', {}, 'الإبلاغ عن الإعلان'), el('div', { class: 'number' }, reason, send));
+    return el('div', { class: 'number' }, reason, send);
+}
+
+/** شريط أزرار صغيرة: التفاصيل والإبلاغ يُظهران لوحتهما، والمشاركة تنفذ مباشرة */
+function extras(item) {
+    const category = item.kind !== 'road' && CATEGORIES[item.category];
+    const details = el('div', { class: 'reveal' },
+        item.description && el('p', { class: 'description', dir: 'auto' }, item.description),
+        el('p', { class: 'facts wide' },
+            fact('user', item.name),
+            fact('pin', placeText(item)),
+            category && el('span', { class: 'fact' }, itemIcon(item.kind, item.category), t(category))));
+    const report = el('div', { class: 'reveal' }, reportPanel(item));
+    const panels = [details, report];
+    const action = (name, label, panel, run) => {
+        const button = el('button', { type: 'button', class: 'action', 'aria-expanded': panel ? 'false' : null }, icon(name), el('span', {}, t(label)));
+        button.addEventListener('click', () => {
+            if (!panel) return run();
+            const show = panel.hidden;
+            for (const other of panels) other.hidden = true;
+            for (const other of button.parentElement.children) if (other.hasAttribute('aria-expanded')) other.setAttribute('aria-expanded', 'false');
+            panel.hidden = !show;
+            button.setAttribute('aria-expanded', String(show));
+            if (show) panel.scrollIntoView({ block: 'nearest' });
+        });
+        return button;
+    };
+    for (const panel of panels) panel.hidden = true;
+    const share = async () => {
+        const link = `${location.origin}/#p=${item.id}`;
+        if (navigator.share) await navigator.share({ title: titleText(item), url: link }).catch(() => {});
+        else copy(link);
+    };
+    return [
+        el('div', { class: 'actionbar' }, action('info', 'التفاصيل', details), action('share', 'مشاركة', null, share), action('flag', 'إبلاغ', report)),
+        ...panels,
+    ];
 }
 
 /** زر الإيقاف لصاحب الطلب بدل زر التواصل */
 function ownerSection(item, entry, node) {
-    const stop = el('button', { type: 'button', class: 'btn primary block' }, item.kind === 'road' ? 'وصلت الفزعة، أوقف الطلب' : 'أوقف الطلب');
+    const stop = el('button', { type: 'button', class: 'btn primary block' }, t(item.kind === 'road' ? 'وصلت الفزعة، أوقف الطلب' : 'أوقف الطلب'));
     stop.addEventListener('click', async () => {
         stop.disabled = true;
         const headers = { 'X-Manage-Token': entry.token };
@@ -192,7 +240,7 @@ function ownerSection(item, entry, node) {
                 await api(`/posts/${item.id}/pause`, { method: 'POST', body: { paused: true }, headers });
             }
             node().close();
-            toast(item.kind === 'road' ? 'توقف الطلب. الحمد لله على السلامة' : 'توقف الطلب. تقدر تشغّله من إعلاناتي');
+            toast(t(item.kind === 'road' ? 'توقف الطلب. الحمد لله على السلامة' : 'توقف الطلب. تقدر تشغّله من إعلاناتي'));
             showMine();
             search();
         } catch (error) {
@@ -200,7 +248,7 @@ function ownerSection(item, entry, node) {
             stop.disabled = false;
         }
     });
-    return el('div', { class: 'contact' }, el('p', { class: 'muted' }, 'هذا طلبك.'), stop);
+    return el('div', { class: 'contact' }, el('p', { class: 'muted' }, t('هذا طلبك.')), stop);
 }
 
 /** تذكير صاحب طلب الطريق النشط بإيقافه */
@@ -218,13 +266,13 @@ async function showMine() {
     banner.hidden = !active.length;
     if (!active.length) return;
     const [{ entry, item }] = active;
-    const stop = el('button', { type: 'button', class: 'btn primary small' }, 'وصلت الفزعة');
+    const stop = el('button', { type: 'button', class: 'btn primary small' }, t('وصلت الفزعة'));
     stop.addEventListener('click', async () => {
         stop.disabled = true;
         try {
             await api(`/posts/${entry.id}`, { method: 'DELETE', headers: { 'X-Manage-Token': entry.token } });
             myPosts.remove(entry.id);
-            toast('توقف الطلب. الحمد لله على السلامة');
+            toast(t('توقف الطلب. الحمد لله على السلامة'));
             showMine();
             search();
         } catch (error) {
@@ -232,29 +280,21 @@ async function showMine() {
             stop.disabled = false;
         }
     });
-    banner.replaceChildren(el('p', {}, `طلبك «${item.title}» شغال. مرات طلب رقمك: ${item.contacts}`), stop);
+    banner.replaceChildren(el('p', {}, t('طلبك «{title}» شغال. مرات طلب رقمك: {n}', { title: titleText(item), n: item.contacts })), stop);
 }
 
 function open(item) {
     document.querySelector('dialog[open]')?.close();
-    const link = `${location.origin}/#p=${item.id}`;
     const entry = myPosts.all().find((p) => p.id === item.id);
-    const share = el('button', { type: 'button', class: 'btn block' }, 'مشاركة الإعلان');
-    share.addEventListener('click', async () => {
-        if (navigator.share) await navigator.share({ title: item.title, url: link }).catch(() => {});
-        else copy(link);
-    });
-    const node = dialog(item.title,
+    const node = dialog(titleText(item),
         item.image ? picture(item) : null,
         el('div', { class: 'body' },
-            kindBadge(item.kind),
-            el('h2', {}, item.title),
-            el('p', { class: 'price' }, statusText(item)),
-            item.description && el('p', { class: 'description' }, item.description),
-            el('p', { class: 'muted' }, [item.name, placeText(item), distanceText(item), CATEGORIES[item.category] && item.kind !== 'road' ? CATEGORIES[item.category] : '', since(item.createdAt)].filter(Boolean).join(' · ')),
+            el('div', { class: 'heading' },
+                item.image ? null : picture(item),
+                el('div', {}, kindBadge(item.kind), el('h2', { dir: 'auto' }, titleText(item)))),
+            facts(item),
             entry ? ownerSection(item, entry, () => node) : contactSection(item),
-            share,
-            reportSection(item)));
+            ...extras(item)));
     history.replaceState(null, '', `#p=${item.id}`);
     node.addEventListener('close', () => history.replaceState(null, '', `${location.pathname}#${state.section}`));
 }
@@ -270,7 +310,7 @@ async function openFromHash() {
 }
 
 $('kinds').replaceChildren(...[['', 'الكل'], ...Object.entries(CITY_KINDS)].map(([value, label]) => {
-    const chip = el('button', { type: 'button', class: 'chip', 'aria-pressed': String(value === '') }, label);
+    const chip = el('button', { type: 'button', class: 'chip', 'aria-pressed': String(value === '') }, t(label));
     chip.addEventListener('click', () => {
         state.kind = value;
         for (const other of $('kinds').children) other.setAttribute('aria-pressed', String(other === chip));
@@ -311,50 +351,52 @@ function onHash() {
 }
 window.addEventListener('hashchange', onHash);
 
-$('share-location').addEventListener('click', async () => {
-    const button = $('share-location');
-    button.disabled = true;
-    try {
-        const point = await position();
-        const text = `هذا موقعي: ${mapsLink(point)}`;
-        const link = el('a', { class: 'btn whatsapp block', href: `https://wa.me/?text=${encodeURIComponent(text)}`, target: '_blank', rel: 'noopener noreferrer' }, icon('chat'), 'اختر من ترسل له');
-        dialog('إرسال موقعي', el('div', { class: 'body' }, el('h2', {}, 'موقعك جاهز'), el('p', { class: 'muted' }, 'لا يُنشر ولا يُحفظ لدينا.'), link));
-    } catch (error) {
-        toast(error.message);
-    } finally {
-        button.disabled = false;
+/** لوحتان مخفيتان: المكان والبحث، تظهر واحدة فقط */
+function togglePanel(name) {
+    for (const other of ['where', 'search']) {
+        const show = other === name && $(`${other}-panel`).hidden;
+        $(`${other}-panel`).hidden = !show;
+        $(`${other}-toggle`).setAttribute('aria-expanded', String(show));
     }
+}
+$('where-toggle').addEventListener('click', () => togglePanel('where'));
+$('search-toggle').addEventListener('click', () => {
+    togglePanel('search');
+    if (!$('search-panel').hidden && !isRoad()) form.elements.q.focus();
 });
 
 function alertsLabel() {
-    $('alerts').querySelector('span').textContent = pushPrefs() ? 'الإشعارات مفعّلة · تعديل' : 'نبّهني بالطلبات القريبة';
+    const on = Boolean(pushPrefs());
+    $('alerts').classList.toggle('on', on);
+    $('alerts').setAttribute('aria-label', t(on ? 'الإشعارات مفعّلة · تعديل' : 'نبّهني بالطلبات القريبة'));
+    $('alerts').title = $('alerts').getAttribute('aria-label');
 }
 
 function alertsDialog() {
-    const body = el('div', { class: 'body form' }, el('h2', {}, 'نبّهني بالطلبات القريبة'));
-    const node = dialog('الإشعارات', body);
+    const body = el('div', { class: 'body form' }, el('h2', {}, t('نبّهني بالطلبات القريبة')));
+    const node = dialog(t('الإشعارات'), body);
     if (!pushSupported()) {
-        body.append(el('p', {}, isIos()
+        body.append(el('p', {}, t(isIos()
             ? 'على الآيفون: اضغط زر المشاركة في المتصفح ثم «إضافة إلى الشاشة الرئيسية»، وافتح فزعة من الأيقونة وفعّل الإشعارات (iOS 16.4 أو أحدث).'
-            : 'متصفحك لا يدعم الإشعارات. جرّب كروم أو إيدج أو فايرفوكس.'));
+            : 'متصفحك لا يدعم الإشعارات. جرّب كروم أو إيدج أو فايرفوكس.')));
         return;
     }
     const prefs = pushPrefs();
     const option = (name, label, radii, value) => {
         const check = el('input', { type: 'checkbox', name, checked: prefs ? prefs[name] > 0 : true });
-        const select = el('select', { 'aria-label': `مسافة ${label}` }, ...radii.map((r) => el('option', { value: r }, `ضمن ${r} كم`)));
+        const select = el('select', { 'aria-label': t('مسافة {label}', { label: t(label) }) }, ...radii.map((r) => el('option', { value: r }, t('ضمن {n} كم', { n: r }))));
         select.value = String(prefs?.[name] || value);
-        return { row: el('div', { class: 'alert-row' }, el('label', { class: 'check' }, check, el('span', {}, label)), select), check, select };
+        return { row: el('div', { class: 'alert-row' }, el('label', { class: 'check' }, check, el('span', {}, t(label))), select), check, select };
     };
     const road = option('road', 'طلبات الفزعة في الطريق', [10, 25, 50, 100], 25);
     const city = option('city', 'طلبات جيراني', [1, 3, 5, 10], 3);
-    const save = el('button', { type: 'button', class: 'btn primary block' }, prefs ? 'حفظ وتحديث موقعي' : 'تفعيل الإشعارات');
+    const save = el('button', { type: 'button', class: 'btn primary block' }, t(prefs ? 'حفظ وتحديث موقعي' : 'تفعيل الإشعارات'));
     save.addEventListener('click', async () => {
-        if (!road.check.checked && !city.check.checked) return toast('اختر نوعاً واحداً على الأقل');
+        if (!road.check.checked && !city.check.checked) return toast(t('اختر نوعاً واحداً على الأقل'));
         save.disabled = true;
         try {
             // الإذن أولاً لأنه يجب أن يأتي مباشرة بعد الضغط، ثم الموقع
-            if ((await Notification.requestPermission()) !== 'granted') throw new Error('لم تسمح بالإشعارات. فعّلها من إعدادات المتصفح.');
+            if ((await Notification.requestPermission()) !== 'granted') throw new Error(t('لم تسمح بالإشعارات. فعّلها من إعدادات المتصفح.'));
             const point = await position().catch(() => state.point);
             await enablePush({
                 road: road.check.checked ? Number(road.select.value) : 0,
@@ -363,27 +405,27 @@ function alertsDialog() {
             });
             alertsLabel();
             node.close();
-            toast('تم التفعيل. بننبهك بالقريب منك');
+            toast(t('تم التفعيل. بننبهك بالقريب منك'));
         } catch (error) {
             toast(error.message);
             save.disabled = false;
         }
     });
-    const off = prefs && el('button', { type: 'button', class: 'btn block' }, 'إيقاف الإشعارات');
+    const off = prefs && el('button', { type: 'button', class: 'btn block' }, t('إيقاف الإشعارات'));
     off?.addEventListener('click', async () => {
         off.disabled = true;
         try {
             await disablePush();
             alertsLabel();
             node.close();
-            toast('توقفت الإشعارات');
+            toast(t('توقفت الإشعارات'));
         } catch (error) {
             toast(error.message);
             off.disabled = false;
         }
     });
     body.append(...[road.row, city.row,
-        el('p', { class: 'muted small' }, 'نحفظ موقعك الحالي تقريباً (نحو كيلومتر). إذا انتقلت لمكان آخر، افتح هذه النافذة واضغط «حفظ وتحديث موقعي».'),
+        el('p', { class: 'muted small' }, t('نحفظ موقعك الحالي تقريباً (نحو كيلومتر). إذا انتقلت لمكان آخر، افتح هذه النافذة واضغط «حفظ وتحديث موقعي».')),
         save, off].filter(Boolean));
 }
 
