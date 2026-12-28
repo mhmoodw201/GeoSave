@@ -36,9 +36,9 @@ export const CITY_KINDS = {
     lend: 'إعارة مجانية',
     service: 'خدمة ومساعدة',
 };
-export const KINDS = { ...CITY_KINDS, road: 'نَجدة' };
+export const KINDS = { ...CITY_KINDS, road: 'فزعة' };
 
-// أعطال قسم النجدة
+// أعطال قسم الفزعة
 export const ROAD_PROBLEMS = {
     fuel: 'خلص البنزين',
     tire: 'بنشر أو كفر',

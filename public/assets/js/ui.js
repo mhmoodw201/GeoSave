@@ -152,7 +152,7 @@ const numbers = new Intl.NumberFormat('ar-u-nu-latn', { maximumFractionDigits: 1
 
 export function statusText(item) {
     if (item.kind === 'request') return 'طلب';
-    return item.kind === 'road' ? 'يحتاج نجدة' : 'مجاناً';
+    return item.kind === 'road' ? 'يحتاج فزعة' : 'مجاناً';
 }
 
 export const kindBadge = (kind) => el('span', { class: `badge ${kind}` }, KINDS[kind]);

@@ -20,7 +20,9 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
-    const url = new URL(event.notification.data?.url || '/', self.location.origin).href;
+    // لا نفتح إلا صفحات فزعة نفسها
+    let url = new URL(event.notification.data?.url || '/', self.location.origin);
+    url = url.origin === self.location.origin ? url.href : self.location.origin;
     event.waitUntil((async () => {
         const open = await self.clients.matchAll({ type: 'window' });
         const home = open.find((client) => new URL(client.url).pathname === '/');

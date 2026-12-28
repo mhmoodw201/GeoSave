@@ -1,5 +1,6 @@
 // الإشراف على البلاغات (يتطلب ADMIN_TOKEN). لا نحفظ الرمز على الجهاز.
 import { $, api, el, toast, confirmAction } from './ui.js';
+import './tips.js';
 
 const form = $('login');
 const list = $('list');
@@ -32,7 +33,8 @@ function row(item) {
         el('p', { class: 'small' }, `البلاغات ${item.reports}${item.hidden ? ' (مخفي)' : ''}: ${item.reasons || ''}`),
         el('div', { class: 'row-actions' },
             action('حذف', 'danger', `/admin/posts/${item.id}`, 'DELETE', 'تحذف الإعلان نهائياً؟'),
-            action('إبقاء الإعلان', '', `/admin/posts/${item.id}/restore`, 'POST')));
+            action('إبقاء الإعلان', '', `/admin/posts/${item.id}/restore`, 'POST'),
+            action('حظر الرقم', 'danger', `/admin/posts/${item.id}/block`, 'POST', 'تحظر هذا الرقم وتحذف كل إعلاناته؟')));
 }
 
 form.addEventListener('submit', async (event) => {

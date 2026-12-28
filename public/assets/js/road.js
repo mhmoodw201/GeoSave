@@ -1,7 +1,8 @@
-// طلب نَجدة: موقع دقيق، نوع العطل، ووسيلة تواصل.
+// طلب فزعة: موقع دقيق، نوع العطل، ووسيلة تواصل.
 import { ROAD_PROBLEMS } from './shared/data.js';
 import { normalizePhone } from './shared/text.js';
 import { $, api, el, toast, copy, store, countryCity, position, nearestCity, myPosts, confirmAction, emergencyText, mapsLink } from './ui.js';
+import './tips.js';
 import { ownEndpoint } from './push.js';
 
 const form = $('form');
@@ -83,7 +84,7 @@ form.addEventListener('submit', async (event) => {
     } catch (error) {
         showError(error.message);
         submit.disabled = false;
-        submit.textContent = 'أطلب النجدة';
+        submit.textContent = 'أطلب الفزعة';
         if (widget !== undefined) window.turnstile.reset(widget);
     }
 });
@@ -91,7 +92,7 @@ form.addEventListener('submit', async (event) => {
 function done({ id, token, notified }) {
     const headers = { 'X-Manage-Token': token };
     const link = `${location.origin}/#p=${id}`;
-    const text = `أطلب نجدة في الطريق: ${ROAD_PROBLEMS[fields.problem.value]}\nموقعي: ${mapsLink(point)}\n${link}`;
+    const text = `أطلب فزعة في الطريق: ${ROAD_PROBLEMS[fields.problem.value]}\nموقعي: ${mapsLink(point)}\n${link}`;
     $('share-request').href = `https://wa.me/?text=${encodeURIComponent(text)}`;
     $('manage-link').value = `${location.origin}/my#manage=${id}.${token}`;
     form.hidden = true;

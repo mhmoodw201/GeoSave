@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>نَجدة — أطلب المساعدة | فزعة</title>
-    <meta name="description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر من جيرانك، واطلب النجدة في الطريق، مجاناً.">
+    <title>أطلب فزعة | فزعة</title>
+    <meta name="description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر من جيرانك، واطلب الفزعة في الطريق، مجاناً.">
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#111d1d" media="(prefers-color-scheme: dark)">
-    <meta property="og:title" content="نَجدة — أطلب المساعدة | فزعة">
-    <meta property="og:description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر من جيرانك، واطلب النجدة في الطريق، مجاناً.">
+    <meta property="og:title" content="أطلب فزعة | فزعة">
+    <meta property="og:description" content="فزعة — منصة مجانية بين الجيران: استعِر وأعِر من جيرانك، واطلب الفزعة في الطريق، مجاناً.">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -29,13 +29,13 @@
     </header>
     <main id="main" class="wrap">
         <div class="narrow">
-        <h1>أطلب نجدة في الطريق</h1>
+        <h1>أطلب فزعة في الطريق</h1>
         <p class="notice" id="emergency" role="note">في حادث أو خطر على الأرواح اتصل بالطوارئ أولاً.</p>
         <form id="form" class="panel form" novalidate>
             <p id="error" class="error" role="alert" tabindex="-1" hidden></p>
             <fieldset><legend>1. موقعك</legend>
                 <button type="button" class="btn primary block" id="use-gps"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#locate"/></svg>شارك موقعي</button>
-                <p id="where-status" class="muted small" aria-live="polite">نحتاج موقعك الدقيق ليصلك من ينجدك.</p>
+                <p id="where-status" class="muted small" aria-live="polite">نحتاج موقعك الدقيق ليصلك من يفزع لك.</p>
             </fieldset>
             <fieldset><legend>2. وش المشكلة؟</legend><div id="problems" class="choices"></div></fieldset>
             <label><span>تفاصيل تساعد من يصلك <span class="muted small">(اختياري)</span></span><textarea name="description" rows="2" maxlength="600" autocomplete="off" placeholder="نوع السيارة ولونها، الاتجاه، أقرب علامة…"></textarea></label>
@@ -48,7 +48,7 @@
             <label class="trap" aria-hidden="true">اترك هذا الحقل فارغاً<input name="website" tabindex="-1" autocomplete="off"></label>
             <div id="turnstile"></div>
             <label class="check"><input type="checkbox" name="acceptTerms"><span>أعلم أن <strong>موقعي الدقيق ورقمي</strong> يظهران لأي شخص يطلب التواصل خلال 6 ساعات أو حتى أوقف الطلب، وأوافق على <a href="/terms" target="_blank" rel="noopener">الشروط</a>.</span></label>
-            <button type="submit" class="btn danger block">أطلب النجدة</button>
+            <button type="submit" class="btn danger block">أطلب الفزعة</button>
         </form>
         <section id="done" class="panel" hidden tabindex="-1">
             <h2>طلبك ظاهر الآن لمن حولك</h2>
@@ -56,7 +56,7 @@
             <a class="btn whatsapp block" id="share-request" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#chat"/></svg>إرسال الطلب بواتساب</a>
             <p id="notified" class="muted"></p>
             <p id="seen" class="muted" aria-live="polite">لم يطلب أحد رقمك بعد.</p>
-            <button type="button" class="btn primary block" id="stop">وصلت النجدة، أوقف الطلب</button>
+            <button type="button" class="btn primary block" id="stop">وصلت الفزعة، أوقف الطلب</button>
             <label><span class="muted small">رابط الإدارة (لإيقاف الطلب من جهاز آخر)</span><input id="manage-link" readonly dir="ltr"></label>
             <button type="button" class="btn small" id="copy">نسخ الرابط</button>
         </section>
