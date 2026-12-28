@@ -1,5 +1,6 @@
 import { createKeys, sharedKey, seal, unseal, safetyCode } from '../public/assets/js/crypto.js';
 // اختبارات تعمل على محاكي Cloudflare الحقيقي (wrangler + D1 محلي): npm test
+import { EMERGENCY } from '../public/assets/js/shared/data.js';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -150,6 +151,16 @@ test('the platform works worldwide: any country code, far from the known cities'
         if (city !== null) assert.equal(data.city, city, point);
     }
     assert.equal((await call('/where?lat=999&lng=0')).status, 400);
+});
+
+test('emergency numbers: one verified number, or police and ambulance, never an invented one', () => {
+    for (const [code, value] of Object.entries(EMERGENCY)) {
+        for (const n of typeof value === 'string' ? [value] : Object.values(value)) assert.match(n, /^\d{2,5}$/, code);
+    }
+    assert.deepEqual([EMERGENCY.AU, EMERGENCY.OM, EMERGENCY.US, EMERGENCY.FR], ['000', '9999', '911', '112']);
+    assert.deepEqual(EMERGENCY.JP, ['110', '119']);
+    assert.deepEqual(EMERGENCY.SA, { police: '999', ambulance: '997', unified: '911' });
+    assert.equal(EMERGENCY.LY, undefined);
 });
 
 test('location is required, and country and city come from it, not from the form', async () => {

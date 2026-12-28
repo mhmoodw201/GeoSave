@@ -99,7 +99,7 @@
 
 ## مصادر البيانات
 
-أسماء المدن خارج القائمة العربية من [GeoNames](https://www.geonames.org) برخصة [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)، ومفاتيح الاتصال مطابقة لقاعدة [libphonenumber](https://github.com/google/libphonenumber).
+أسماء المدن خارج القائمة العربية من [GeoNames](https://www.geonames.org) برخصة [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)، وأرقام الطوارئ مقارنة بين ثلاث قواعد منشورة وليست من مصدر رسمي لكل دولة، ومفاتيح الاتصال مطابقة لقاعدة [libphonenumber](https://github.com/google/libphonenumber).
 
 ## التطوير محلياً
 

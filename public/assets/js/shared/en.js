@@ -434,6 +434,10 @@ export const EN = {
     "اختر مفتاح دولة رقمك.": "Choose your number’s country code.",
     "اكتبه كاملاً مع مفتاح دولتك، مثل +61…": "Include your country code, e.g. +61…",
 
+    "للحوادث والخطر اتصل برقم الطوارئ في بلدك؛ ويعمل 112 من أغلب الجوالات.": "For accidents or danger, call your local emergency number; 112 works from most mobiles.",
+    "للحوادث والخطر: الشرطة {p}، الإسعاف {a}": "Accidents or danger: police {p}, ambulance {a}",
+    "للحوادث والخطر: {u} في الرياض ومكة والمدينة والشرقية، وفي غيرها الشرطة {p} والإسعاف {a}": "Accidents or danger: {u} in Riyadh, Makkah, Madinah and the Eastern Province; elsewhere police {p}, ambulance {a}",
+
     // رسائل الخادم
     'الإعلان غير موجود أو انتهت مدته.': 'This post does not exist or has expired.',
     'الإعلان غير موجود.': 'This post does not exist.',
