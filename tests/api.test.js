@@ -167,6 +167,10 @@ test('blocks cross-site writes', async () => {
 
 test('only the management token can renew or delete', async () => {
     const { data } = await create({ title: 'خيمة للإعارة' });
+    const threeDays = () => Date.now() + 3 * 86_400_000 + 1000;
+    assert.ok(data.expiresAt <= threeDays() && data.expiresAt > Date.now() + 2 * 86_400_000);
+    const renewed = await call(`/posts/${data.id}/renew`, { method: 'POST', headers: { 'X-Manage-Token': data.token } });
+    assert.ok(renewed.data.expiresAt <= threeDays(), 'renewal never goes beyond three days');
     const url = `/posts/${data.id}`;
     assert.equal((await call(url, { method: 'DELETE' })).status, 403);
     assert.equal((await call(url, { method: 'DELETE', headers: { 'X-Manage-Token': 'a'.repeat(64) } })).status, 403);

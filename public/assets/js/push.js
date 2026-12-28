@@ -40,7 +40,27 @@ async function subscription() {
 
 async function send(sub, prefs) {
     await api('/push', { method: 'POST', body: { subscription: sub.toJSON(), ...prefs, lang } });
-    store.set('fazaa:push', prefs);
+    store.set('fazaa:push', { ...prefs, at: Date.now() });
+}
+
+/** المسافة بالأمتار (تقريب كافٍ للمسافات القصيرة) */
+export const meters = (a, b) => Math.hypot(b.lat - a.lat, (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180)) * 111_320;
+
+const PUSH_EVERY = 5 * 60_000;
+let pending;
+
+/** تنبيهات القريبين تتبع المستخدم: مرة كل 5 دقائق على الأكثر، وآخر موقع لا يضيع. null يلغي المنتظر */
+export async function updatePushLocation(point) {
+    clearTimeout(pending);
+    const prefs = pushPrefs();
+    if (!point || !(prefs?.road || prefs?.city) || meters(prefs, point) < 500) return;
+    if (!pushSupported() || Notification.permission !== 'granted') return;
+    const wait = (prefs.at || 0) + PUSH_EVERY - Date.now();
+    if (wait > 0) {
+        pending = setTimeout(() => updatePushLocation(point).catch(() => {}), wait);
+        return;
+    }
+    await send(await subscription(), { ...prefs, lat: point.lat, lng: point.lng });
 }
 
 /** يجب استدعاؤها من ضغطة زر. prefs: { road, city, lat, lng } */

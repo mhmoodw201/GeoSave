@@ -68,7 +68,7 @@ export const CATEGORIES = {
 };
 
 export const RADII = [1, 3, 5, 10, 25, 50];
-export const EXPIRY_DAYS = 60;
+export const EXPIRY_DAYS = 3; // أطول مدة لظهور أي إعلان
 export const LIMITS = { title: 80, description: 600, name: 40, area: 60, city: 60, imageBytes: 150 * 1024 };
 
 /** أقرب مدينة معروفة لإحداثيات. max بالكيلومترات؛ Infinity لمعرفة الدولة الأقرب دائماً */

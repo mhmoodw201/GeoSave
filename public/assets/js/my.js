@@ -44,7 +44,7 @@ async function row(entry) {
     });
     const expires = el('p', { class: 'muted small' }, item ? expiresText(item.expiresAt) : '');
     const state = el('p', { class: 'small' }, item ? stateText() : '');
-    const pause = el('button', { type: 'button', class: 'btn primary small' }, t(item?.paused ? 'شغّل الطلب' : 'أوقف الطلب'));
+    const pause = el('button', { type: 'button', class: 'btn small' }, t(item?.paused ? 'شغّل الطلب' : 'أوقف الطلب'));
     pause.addEventListener('click', async () => {
         pause.disabled = true;
         try {
@@ -57,7 +57,7 @@ async function row(entry) {
         }
         pause.disabled = false;
     });
-    const renew = el('button', { type: 'button', class: 'btn small' }, t(road ? 'تمديد 6 ساعات' : 'تمديد 60 يوماً'));
+    const renew = el('button', { type: 'button', class: 'btn small' }, t(road ? 'تمديد 6 ساعات' : 'تمديد 3 أيام'));
     renew.addEventListener('click', async () => {
         renew.disabled = true;
         try {
@@ -74,11 +74,11 @@ async function row(entry) {
     node.append(...[
         item ? kindBadge(item.kind) : null,
         el('h2', { dir: 'auto' }, item ? titleText(item) : t('إعلان غير متاح')),
-        el('p', { class: 'muted' }, item ? placeText(item) : problem),
+        el('p', { class: 'muted small' }, item ? placeText(item) : problem),
         item ? state : null,
         expires,
         item && !item.open ? el('a', { class: 'btn primary block', href: `/chat#post=${entry.id}` }, icon('chat'), item.pending ? t('طلبات التواصل ({n})', { n: item.pending }) : t('طلبات التواصل')) : null,
-        el('div', { class: 'row-actions' }, ...[item && !road && pause, item && renew, remove].filter(Boolean)),
+        el('div', { class: 'row-actions compact' }, ...[item && !road && pause, item && renew, remove].filter(Boolean)),
     ].filter(Boolean));
     return node;
 }

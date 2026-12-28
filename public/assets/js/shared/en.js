@@ -177,7 +177,7 @@ export const EN = {
     'توقف الطلب ويُحذف موقعك؟': 'Stop the request and delete your location?',
 
     // إضافة إعلان
-    'اطلب غرضاً أو اعرضه على جيرانك. يبقى 60 يوماً وتوقفه متى شئت.': 'Ask for an item or offer one to your neighbours. It stays for 60 days and you can stop it anytime.',
+    'اطلب غرضاً أو اعرضه على جيرانك. يبقى 3 أيام وتوقفه متى شئت.': 'Ask for an item or offer one to your neighbours. It stays for 3 days and you can stop it anytime.',
     'وش تبغى؟': 'What would you like to do?',
     'العنوان': 'Title',
     'مثال: سلم ألمنيوم طويل…': 'e.g. Long aluminium ladder…',
@@ -224,7 +224,7 @@ export const EN = {
     'توقف الطلب': 'Request stopped',
     'رجع الطلب للظهور': 'Your post is visible again',
     'تمديد 6 ساعات': 'Extend 6 hours',
-    'تمديد 60 يوماً': 'Extend 60 days',
+    'تمديد 3 أيام': 'Extend 3 days',
     'تم التمديد': 'Extended',
     'إعلان غير متاح': 'Post unavailable',
     'ما عندك إعلانات على هذا الجهاز.': 'You have no posts on this device.',
@@ -397,6 +397,15 @@ export const EN = {
     "لا توجد إشعارات جديدة.": "No new notifications.",
     "تنبيه طلبات التواصل على إعلانك:": "Alerts for contact requests on your post:",
     "تنبيه طلبات الفزعة القريبة": "Alerts for nearby help requests",
+
+    "تحديث موقعي تلقائياً أثناء التنقل": "Update my location automatically as I move",
+    "يعمل ما دامت المنصة مفتوحة، وتوقفه متى شئت.": "Works while Fazaa is open. Turn it off anytime.",
+    "نحدّث موقعك تلقائياً أثناء تنقلك؟": "Update your location automatically as you move?",
+    "ليظهر لك القريب منك أينما كنت.": "So you see what is near you wherever you are.",
+    "نعم، حدّثه": "Yes, update it",
+    "لا، شكراً": "No, thanks",
+    "سنحدّث موقعك أثناء تنقلك": "We will update your location as you move",
+    "أوقفنا التحديث التلقائي": "Automatic updates are off",
 
     // رسائل الخادم
     'الإعلان غير موجود أو انتهت مدته.': 'This post does not exist or has expired.',
