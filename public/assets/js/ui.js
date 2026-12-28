@@ -148,13 +148,11 @@ export function nearestCity({ lat, lng }) {
     return best;
 }
 
-const numbers = new Intl.NumberFormat('ar-u-nu-latn', { maximumFractionDigits: 2 });
-export const currencyOf = (code) => COUNTRIES.find((c) => c.code === code)?.currency || '';
+const numbers = new Intl.NumberFormat('ar-u-nu-latn', { maximumFractionDigits: 1 });
 
-export function priceText(item) {
-    if (item.kind === 'rent') return `${numbers.format(item.price)} ${currencyOf(item.country)} / يوم`;
+export function statusText(item) {
     if (item.kind === 'request') return 'طلب';
-    return item.kind === 'road' ? 'يحتاج فزعة' : 'مجاناً';
+    return item.kind === 'road' ? 'يحتاج نجدة' : 'مجاناً';
 }
 
 export const kindBadge = (kind) => el('span', { class: `badge ${kind}` }, KINDS[kind]);

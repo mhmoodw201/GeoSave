@@ -5,12 +5,13 @@ import { ensureSchema, sha256, visitorId, rateLimit, cleanup } from '../../lib/d
 import { parsePost, number } from '../../lib/validate.js';
 import { CITY_KINDS, CATEGORIES, ROAD_PROBLEMS, ROAD_HOURS, EXPIRY_DAYS } from '../../public/assets/js/shared/data.js';
 import { searchable } from '../../public/assets/js/shared/text.js';
+import { vapidKeys, subscribe, unsubscribe, recipients, notify, cleanupSubs } from '../../lib/push.js';
 
 const DAY = 86_400_000;
 const lifetime = (kind) => (kind === 'road' ? ROAD_HOURS * 3_600_000 : EXPIRY_DAYS * DAY);
 const PAGE = 24;
 const HIDE_AFTER_REPORTS = 5;
-const COLUMNS = 'id, kind, category, title, description, price, country, city, area, precise, contact_name, created_at, expires_at, image IS NOT NULL AS has_image';
+const COLUMNS = 'id, kind, category, title, description, country, city, area, precise, contact_name, created_at, expires_at, image IS NOT NULL AS has_image';
 
 function publicPost(row, distance) {
     return {
@@ -19,7 +20,6 @@ function publicPost(row, distance) {
         category: row.category,
         title: row.title,
         description: row.description,
-        price: row.price,
         country: row.country,
         city: row.city,
         area: row.area,
@@ -41,7 +41,7 @@ function kilometers(lat1, lng1, lat2, lng2) {
 
 /** الإعلان الظاهر للعامة: غير مخفي ولا موقوف ولا منتهٍ */
 async function findPost(db, id, columns = COLUMNS) {
-    const row = await db.prepare(`SELECT ${columns} FROM posts WHERE id = ? AND hidden = 0 AND paused = 0 AND expires_at > ?`).bind(id, Date.now()).first();
+    const row = await db.prepare(`SELECT ${columns} FROM posts WHERE id = ? AND hidden = 0 AND paused = 0 AND expires_at > ? AND kind <> 'rent'`).bind(id, Date.now()).first();
     if (!row) throw new HttpError(404, 'الإعلان غير موجود أو انتهت مدته.');
     return row;
 }
@@ -85,7 +85,7 @@ async function search(db, url) {
     // الإعلان الذي لم يحدد صاحبه موقعه يظهر لكل من يبحث في مدينته مهما كانت المسافة
     const country = (q.get('country') || '').slice(0, 2);
     const city = (q.get('city') || '').slice(0, 60);
-    const where = [road ? "kind = 'road'" : "kind <> 'road'", 'hidden = 0', 'paused = 0', 'expires_at > ?', '((lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?) OR (precise = 0 AND country = ? AND city = ?))'];
+    const where = [road ? "kind = 'road'" : "kind NOT IN ('road', 'rent')", 'hidden = 0', 'paused = 0', 'expires_at > ?', '((lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?) OR (precise = 0 AND country = ? AND city = ?))'];
     const params = [Date.now(), lat - dLat, lat + dLat, lng - dLng, lng + dLng, country, city];
 
     for (const [name, allowed] of [['kind', road ? {} : CITY_KINDS], ['category', road ? ROAD_PROBLEMS : CATEGORIES]]) {
@@ -130,18 +130,30 @@ async function create(db, env, request, context) {
     const token = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '');
     const now = Date.now();
     await db.prepare(
-        `INSERT INTO posts (id, kind, category, title, description, search, price, country, city, area, lat, lng, precise,
+        `INSERT INTO posts (id, kind, category, title, description, search, country, city, area, lat, lng, precise,
          contact_name, phone, whatsapp, phone_call, image, image_type, token_hash, created_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
         id, post.kind, post.category, post.title, post.description, searchable(`${post.title} ${post.description} ${post.area} ${post.city}`),
-        post.price, post.country, post.city, post.area, post.lat, post.lng, Number(post.precise),
+        post.country, post.city, post.area, post.lat, post.lng, Number(post.precise),
         post.contactName, post.phone, Number(post.whatsapp), Number(post.call), post.bytes, post.type,
         await sha256(token), now, now + lifetime(post.kind)
     ).run();
 
-    context.waitUntil(cleanup(db));
-    return json({ id, token, expiresAt: now + lifetime(post.kind) }, 201);
+    // ننبه القريبين بطلبات النجدة وطلبات الجيران (لا العروض)، بحد لكل ناشر حتى لا تتحول لإزعاج
+    let near = [];
+    if (post.kind === 'road' || post.kind === 'request') {
+        const allowed = await rateLimit(db, `push:${who}`, 3, 3600).then(() => true, (error) => {
+            if (error.status === 429) return false;
+            throw error;
+        });
+        const own = typeof body.pushEndpoint === 'string' ? body.pushEndpoint : '';
+        if (allowed) near = await recipients(db, env, post, kilometers, own);
+        context.waitUntil(notify(db, env, { ...post, id }, near, new URL(request.url).origin).catch((error) => console.error('push', error)));
+    }
+
+    context.waitUntil(Promise.all([cleanup(db), cleanupSubs(db)]));
+    return json({ id, token, expiresAt: now + lifetime(post.kind), notified: near.length }, 201);
 }
 
 async function route(context) {
@@ -162,7 +174,16 @@ async function route(context) {
         }
     }
 
-    if (method === 'GET' && path === '/config') return json({ turnstileSiteKey: env.TURNSTILE_SECRET ? env.TURNSTILE_SITE_KEY || null : null });
+    if (method === 'GET' && path === '/config') {
+        return json({ turnstileSiteKey: env.TURNSTILE_SECRET ? env.TURNSTILE_SITE_KEY || null : null, pushKey: (await vapidKeys(db)).publicKey });
+    }
+    if (path === '/push' && (method === 'POST' || method === 'DELETE')) {
+        await rateLimit(db, `sub:${await visitorId(db, env, request)}`, 60, 3600);
+        const body = await readJson(request, 2048);
+        if (method === 'POST') await subscribe(db, env, body);
+        else await unsubscribe(db, body);
+        return json({ ok: true });
+    }
     if (path === '/posts' && method === 'GET') return search(db, url);
     if (path === '/posts' && method === 'POST') return create(db, env, request, context);
 

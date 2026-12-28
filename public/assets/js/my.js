@@ -1,5 +1,5 @@
 // إعلاناتي: الحذف والتمديد باستخدام رموز الإدارة المحفوظة على الجهاز.
-import { $, api, el, toast, confirmAction, myPosts, priceText, kindBadge, placeText } from './ui.js';
+import { $, api, el, toast, confirmAction, myPosts, statusText, kindBadge, placeText } from './ui.js';
 
 const list = $('list');
 const date = new Intl.DateTimeFormat('ar-u-nu-latn-ca-gregory', { dateStyle: 'medium', timeStyle: 'short' });
@@ -24,7 +24,7 @@ async function row(entry) {
     const road = item?.kind === 'road';
     const statusText = () => (item.hidden ? 'مخفي بسبب البلاغات' : item.expired ? 'انتهت مدته' : item.paused ? 'موقوف' : 'ظاهر للناس');
     const node = el('article', { class: 'panel' });
-    const remove = el('button', { type: 'button', class: 'btn danger small' }, road ? 'تمت الفزعة' : 'حذف');
+    const remove = el('button', { type: 'button', class: 'btn danger small' }, road ? 'وصلت النجدة' : 'حذف');
     remove.addEventListener('click', async () => {
         if (!(await confirmAction(road ? 'توقف الطلب ويُحذف موقعك؟' : 'تحذف الإعلان نهائياً؟', road ? 'أوقف الطلب' : 'حذف'))) return;
         remove.disabled = true;
@@ -71,7 +71,7 @@ async function row(entry) {
     node.append(...[
         item ? kindBadge(item.kind) : null,
         el('h2', {}, item ? item.title : 'إعلان غير متاح'),
-        el('p', { class: 'muted' }, item ? [priceText(item), placeText(item)].filter(Boolean).join(' · ') : problem),
+        el('p', { class: 'muted' }, item ? [statusText(item), placeText(item)].filter(Boolean).join(' · ') : problem),
         item ? state : null,
         expires,
         el('div', { class: 'row-actions' }, ...[item && !road && pause, item && renew, remove].filter(Boolean)),

@@ -2,8 +2,9 @@
 import { CATEGORIES, CITY_KINDS, ROAD_PROBLEMS, RADII, ROAD_RADII } from './shared/data.js';
 import {
     $, api, el, icon, toast, dialog, copy, store, fillSelect, countryCity, position, nearestCity,
-    priceText, kindBadge, distanceText, placeText, emergencyText, mapsLink, since, myPosts,
+    statusText, kindBadge, distanceText, placeText, emergencyText, mapsLink, since, myPosts,
 } from './ui.js';
+import { pushSupported, isIos, pushPrefs, enablePush, disablePush, refreshPush } from './push.js';
 
 const grid = $('grid');
 const form = $('search');
@@ -71,7 +72,7 @@ function card(item) {
                 kindBadge(item.kind),
                 el('h3', {}, item.title),
                 el('p', { class: 'muted small' }, [distanceText(item), placeText(item), since(item.createdAt)].filter(Boolean).join(' · ')),
-                el('p', { class: 'price' }, priceText(item)))));
+                el('p', { class: 'price' }, statusText(item)))));
 }
 
 function emptyState(title, text, action) {
@@ -161,7 +162,7 @@ function contactSection(item) {
 
 function reportSection(item) {
     const reason = el('select', { 'aria-label': 'سبب البلاغ' },
-        ...['إعلان مخالف أو مسيء', 'احتيال أو طلب مبلغ مقدم', 'رقم لا يخص المعلن', 'غير متوفر'].map((r) => el('option', {}, r)));
+        ...['إعلان مخالف أو مسيء', 'احتيال أو طلب مقابل مالي', 'رقم لا يخص المعلن', 'غير متوفر'].map((r) => el('option', {}, r)));
     const send = el('button', { type: 'button', class: 'btn small' }, 'إرسال البلاغ');
     send.addEventListener('click', async () => {
         send.disabled = true;
@@ -178,7 +179,7 @@ function reportSection(item) {
 
 /** زر الإيقاف لصاحب الطلب بدل زر التواصل */
 function ownerSection(item, entry, node) {
-    const stop = el('button', { type: 'button', class: 'btn primary block' }, item.kind === 'road' ? 'تمت الفزعة، أوقف الطلب' : 'أوقف الطلب');
+    const stop = el('button', { type: 'button', class: 'btn primary block' }, item.kind === 'road' ? 'وصلت النجدة، أوقف الطلب' : 'أوقف الطلب');
     stop.addEventListener('click', async () => {
         stop.disabled = true;
         const headers = { 'X-Manage-Token': entry.token };
@@ -216,7 +217,7 @@ async function showMine() {
     banner.hidden = !active.length;
     if (!active.length) return;
     const [{ entry, item }] = active;
-    const stop = el('button', { type: 'button', class: 'btn primary small' }, 'تمت الفزعة');
+    const stop = el('button', { type: 'button', class: 'btn primary small' }, 'وصلت النجدة');
     stop.addEventListener('click', async () => {
         stop.disabled = true;
         try {
@@ -247,7 +248,7 @@ function open(item) {
         el('div', { class: 'body' },
             kindBadge(item.kind),
             el('h2', {}, item.title),
-            el('p', { class: 'price' }, priceText(item)),
+            el('p', { class: 'price' }, statusText(item)),
             item.description && el('p', { class: 'description' }, item.description),
             el('p', { class: 'muted' }, [item.name, placeText(item), distanceText(item), CATEGORIES[item.category] && item.kind !== 'road' ? CATEGORIES[item.category] : '', since(item.createdAt)].filter(Boolean).join(' · ')),
             entry ? ownerSection(item, entry, () => node) : contactSection(item),
@@ -323,6 +324,71 @@ $('share-location').addEventListener('click', async () => {
         button.disabled = false;
     }
 });
+
+function alertsLabel() {
+    $('alerts').querySelector('span').textContent = pushPrefs() ? 'الإشعارات مفعّلة · تعديل' : 'نبّهني بالطلبات القريبة';
+}
+
+function alertsDialog() {
+    const body = el('div', { class: 'body form' }, el('h2', {}, 'نبّهني بالطلبات القريبة'));
+    const node = dialog('الإشعارات', body);
+    if (!pushSupported()) {
+        body.append(el('p', {}, isIos()
+            ? 'على الآيفون: اضغط زر المشاركة في المتصفح ثم «إضافة إلى الشاشة الرئيسية»، وافتح فزعة من الأيقونة وفعّل الإشعارات (iOS 16.4 أو أحدث).'
+            : 'متصفحك لا يدعم الإشعارات. جرّب كروم أو إيدج أو فايرفوكس.'));
+        return;
+    }
+    const prefs = pushPrefs();
+    const option = (name, label, radii, value) => {
+        const check = el('input', { type: 'checkbox', name, checked: prefs ? prefs[name] > 0 : true });
+        const select = el('select', { 'aria-label': `مسافة ${label}` }, ...radii.map((r) => el('option', { value: r }, `ضمن ${r} كم`)));
+        select.value = String(prefs?.[name] || value);
+        return { row: el('div', { class: 'alert-row' }, el('label', { class: 'check' }, check, el('span', {}, label)), select), check, select };
+    };
+    const road = option('road', 'طلبات النَّجدة في الطريق', [10, 25, 50, 100], 25);
+    const city = option('city', 'طلبات جيراني', [1, 3, 5, 10], 3);
+    const save = el('button', { type: 'button', class: 'btn primary block' }, prefs ? 'حفظ وتحديث موقعي' : 'تفعيل الإشعارات');
+    save.addEventListener('click', async () => {
+        if (!road.check.checked && !city.check.checked) return toast('اختر نوعاً واحداً على الأقل');
+        save.disabled = true;
+        try {
+            // الإذن أولاً لأنه يجب أن يأتي مباشرة بعد الضغط، ثم الموقع
+            if ((await Notification.requestPermission()) !== 'granted') throw new Error('لم تسمح بالإشعارات. فعّلها من إعدادات المتصفح.');
+            const point = await position().catch(() => state.point);
+            await enablePush({
+                road: road.check.checked ? Number(road.select.value) : 0,
+                city: city.check.checked ? Number(city.select.value) : 0,
+                lat: point.lat, lng: point.lng,
+            });
+            alertsLabel();
+            node.close();
+            toast('تم التفعيل. بننبهك بالقريب منك');
+        } catch (error) {
+            toast(error.message);
+            save.disabled = false;
+        }
+    });
+    const off = prefs && el('button', { type: 'button', class: 'btn block' }, 'إيقاف الإشعارات');
+    off?.addEventListener('click', async () => {
+        off.disabled = true;
+        try {
+            await disablePush();
+            alertsLabel();
+            node.close();
+            toast('توقفت الإشعارات');
+        } catch (error) {
+            toast(error.message);
+            off.disabled = false;
+        }
+    });
+    body.append(...[road.row, city.row,
+        el('p', { class: 'muted small' }, 'نحفظ موقعك الحالي تقريباً (نحو كيلومتر). إذا انتقلت لمكان آخر، افتح هذه النافذة واضغط «حفظ وتحديث موقعي».'),
+        save, off].filter(Boolean));
+}
+
+$('alerts').addEventListener('click', alertsDialog);
+alertsLabel();
+refreshPush();
 
 // طلبات الطريق تتحدث تلقائياً كل دقيقة
 setInterval(() => {

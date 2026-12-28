@@ -1,7 +1,8 @@
-// طلب فزعة طريق: موقع دقيق، نوع العطل، ووسيلة تواصل.
+// طلب نَجدة: موقع دقيق، نوع العطل، ووسيلة تواصل.
 import { ROAD_PROBLEMS } from './shared/data.js';
 import { normalizePhone } from './shared/text.js';
 import { $, api, el, toast, copy, store, countryCity, position, nearestCity, myPosts, confirmAction, emergencyText, mapsLink } from './ui.js';
+import { ownEndpoint } from './push.js';
 
 const form = $('form');
 const fields = form.elements;
@@ -73,7 +74,7 @@ form.addEventListener('submit', async (event) => {
                 country: fields.country.value, city: near ? near.city : '', area: '',
                 lat: point.lat, lng: point.lng, precise: true,
                 name: fields.namedItem('name').value, phone: fields.phone.value, whatsapp: true, call: true,
-                acceptTerms: true, website: fields.website.value, turnstile: turnstileToken,
+                acceptTerms: true, website: fields.website.value, turnstile: turnstileToken, pushEndpoint: await ownEndpoint(),
             },
         });
         store.set('fazaa:me', { name: fields.namedItem('name').value.trim(), phone: fields.phone.value.trim() });
@@ -82,18 +83,21 @@ form.addEventListener('submit', async (event) => {
     } catch (error) {
         showError(error.message);
         submit.disabled = false;
-        submit.textContent = 'اطلب الفزعة';
+        submit.textContent = 'أطلب النجدة';
         if (widget !== undefined) window.turnstile.reset(widget);
     }
 });
 
-function done({ id, token }) {
+function done({ id, token, notified }) {
     const headers = { 'X-Manage-Token': token };
     const link = `${location.origin}/#p=${id}`;
-    const text = `أحتاج فزعة في الطريق: ${ROAD_PROBLEMS[fields.problem.value]}\nموقعي: ${mapsLink(point)}\n${link}`;
+    const text = `أطلب نجدة في الطريق: ${ROAD_PROBLEMS[fields.problem.value]}\nموقعي: ${mapsLink(point)}\n${link}`;
     $('share-request').href = `https://wa.me/?text=${encodeURIComponent(text)}`;
     $('manage-link').value = `${location.origin}/my#manage=${id}.${token}`;
     form.hidden = true;
+    $('notified').textContent = notified
+        ? `أرسلنا تنبيهاً إلى ${notified} من القريبين المفعّلين للإشعارات.`
+        : 'لا يوجد قريبون مفعّلون للإشعارات بعد، فأرسل الطلب لقروباتك.';
     $('done').hidden = false;
     $('done').focus();
 

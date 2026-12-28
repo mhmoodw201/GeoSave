@@ -1,7 +1,8 @@
 // إضافة إعلان.
 import { CATEGORIES, CITY_KINDS, LIMITS } from './shared/data.js';
-import { normalizePhone, latinDigits } from './shared/text.js';
+import { normalizePhone } from './shared/text.js';
 import { $, api, el, toast, copy, store, fillSelect, countryCity, position, nearestCity, myPosts } from './ui.js';
+import { ownEndpoint } from './push.js';
 
 const form = $('form');
 const submit = form.querySelector('button[type=submit]');
@@ -18,9 +19,7 @@ $('kind-options').replaceChildren(...Object.entries(CITY_KINDS).map(([value, lab
 fillSelect($('category'), [['', 'اختر…'], ...Object.entries(CATEGORIES)]);
 
 const sync = () => {
-    $('price-field').hidden = fields.kind.value !== 'rent';
     $('dial').textContent = `+${place.country().dial}`;
-    $('currency').textContent = place.country().currency;
 };
 // نبقي الموقع الدقيق إذا اختار مدينة قريبة منه (بلدة غير موجودة في القائمة)، ونلغيه إذا اختار مدينة بعيدة
 const clearGps = () => {
@@ -95,7 +94,6 @@ function showError(message, field) {
 function problem() {
     if (fields.title.value.trim().length < 3) return ['اكتب عنواناً من 3 أحرف على الأقل.', fields.title];
     if (!fields.category.value) return ['اختر التصنيف.', fields.category];
-    if (fields.kind.value === 'rent' && !(Number(latinDigits(fields.price.value)) > 0)) return ['اكتب السعر اليومي.', fields.price];
     if (fields.name.value.trim().length < 2) return ['اكتب اسمك أو كنيتك.', fields.name];
     if (!normalizePhone(fields.phone.value, place.country().dial)) return ['رقم الجوال غير صحيح.', fields.phone];
     if (!fields.whatsapp.checked && !fields.call.checked) return ['اختر طريقة تواصل واحدة على الأقل.', fields.whatsapp];
@@ -117,12 +115,12 @@ form.addEventListener('submit', async (event) => {
             method: 'POST',
             body: {
                 kind: fields.kind.value, category: fields.category.value, title: fields.title.value,
-                description: fields.description.value, price: fields.price.value, image: picture,
+                description: fields.description.value, image: picture,
                 country: fields.country.value, city: fields.city.value, area: fields.area.value,
                 lat: point.lat, lng: point.lng, precise: Boolean(gps),
                 name: fields.name.value, phone: fields.phone.value,
                 whatsapp: fields.whatsapp.checked, call: fields.call.checked,
-                acceptTerms: true, website: fields.website.value, turnstile: turnstileToken,
+                acceptTerms: true, website: fields.website.value, turnstile: turnstileToken, pushEndpoint: await ownEndpoint(),
             },
         });
         const manage = `${location.origin}/my#manage=${result.id}.${result.token}`;
