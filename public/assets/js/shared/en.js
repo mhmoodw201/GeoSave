@@ -16,7 +16,7 @@ export const EN = {
     'حدّد النص وانسخه يدوياً': 'Select the text and copy it manually',
     'شروط الاستخدام': 'Terms of use',
     'الخصوصية': 'Privacy',
-    'مجانية بالكامل. المنصة وسيط فقط ولا تتحمل أي ضياع أو تلف.': 'Completely free. The platform only connects people and is not liable for any loss or damage.',
+    'استعارة وخدمات بين الجيران، وفزعة في الطريق، مجاناً. المنصة تصلك بالقريبين منك فقط، ولا تضمن الأشخاص أو الخدمات، ولا تتحمل أي ضياع أو تلف أو ضرر.': 'Borrowing and help between neighbours, and roadside assistance, free of charge. The platform only connects you with people nearby; it does not vouch for people or services and is not liable for any loss, damage or harm.',
     'الوضع الداكن': 'Dark mode',
     'الوضع الفاتح': 'Light mode',
     'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.': 'Could not connect. Check your internet and try again.',
