@@ -16,7 +16,7 @@ export const EN = {
     'حدّد النص وانسخه يدوياً': 'Select the text and copy it manually',
     'شروط الاستخدام': 'Terms of use',
     'الخصوصية': 'Privacy',
-    'مجانية بالكامل. المنصة وسيط فقط ولا تتحمل أي ضياع أو تلف.': 'Completely free. The platform only connects people and is not liable for any loss or damage.',
+    'استعارة ومساعدة بين القريبين، مجاناً. المنصة وسيط فقط، ولا تتحمل أي ضياع أو تلف أو ضرر.': 'Borrowing and help between people nearby, free. The platform only connects you and is not liable for any loss, damage or harm.',
     'الوضع الداكن': 'Dark mode',
     'الوضع الفاتح': 'Light mode',
     'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.': 'Could not connect. Check your internet and try again.',
@@ -102,7 +102,7 @@ export const EN = {
     'الإشعارات': 'Alerts',
     'على الآيفون: اضغط زر المشاركة في المتصفح ثم «إضافة إلى الشاشة الرئيسية»، وافتح فزعة من الأيقونة وفعّل الإشعارات (iOS 16.4 أو أحدث).': 'On iPhone: tap the browser Share button, then “Add to Home Screen”. Open Fazaa from the icon and turn on alerts (iOS 16.4 or newer).',
     'متصفحك لا يدعم الإشعارات. جرّب كروم أو إيدج أو فايرفوكس.': 'Your browser does not support notifications. Try Chrome, Edge or Firefox.',
-    'طلبات الفزعة في الطريق': 'Roadside help requests',
+    'طلبات الفزعة القريبة': 'Nearby help requests',
     'طلبات جيراني': 'Neighbour requests',
     'مسافة {label}': 'Distance for {label}',
     'حفظ وتحديث موقعي': 'Save and update my location',
@@ -138,7 +138,7 @@ export const EN = {
     'أبلغ عن أي إعلان مشبوه من داخل الإعلان.': 'Report suspicious posts from inside the post.',
 
     // طلب الفزعة
-    'أطلب فزعة في الطريق': 'Get roadside help',
+    'أطلب فزعة': 'Ask for help',
     'في حادث أو خطر على الأرواح اتصل بالطوارئ أولاً.': 'In an accident or danger to life, call emergency services first.',
     'للحوادث والخطر اتصل بالطوارئ: {n}': 'For accidents and danger call: {n}',
     'أرسل موقعي لشخص أعرفه': 'Send my location to someone I know',
@@ -288,8 +288,6 @@ export const EN = {
 
     // التواصل والمحادثة
     "المحادثة — فزعة": "Chat | Fazaa",
-    "ذكر": "Male",
-    "أنثى": "Female",
     "إعلانك": "Your post",
     "طلبات تواصل جديدة: {n}": "New contact requests: {n}",
     "متابعة طلبك": "Follow your request",
@@ -299,7 +297,6 @@ export const EN = {
     "إرسال الطلب": "Send request",
     "ملاحظة (اختياري)": "Note (optional)",
     "أظهر له كم أبعد عنه (لا نرسل موقعي)": "Show them how far I am (my location is not sent)",
-    "اختر: ذكر أو أنثى.": "Choose male or female.",
     "طلبات التواصل": "Contact requests",
     "طلبات التواصل ({n})": "Contact requests ({n})",
     "طلبك «{title}» شغال. طلبات تواصل جديدة: {n}": "Your request “{title}” is active. New contact requests: {n}",
@@ -437,6 +434,12 @@ export const EN = {
     "للحوادث والخطر اتصل برقم الطوارئ في بلدك؛ ويعمل 112 من أغلب الجوالات.": "For accidents or danger, call your local emergency number; 112 works from most mobiles.",
     "للحوادث والخطر: الشرطة {p}، الإسعاف {a}": "Accidents or danger: police {p}, ambulance {a}",
     "للحوادث والخطر: {u} في الرياض ومكة والمدينة والشرقية، وفي غيرها الشرطة {p} والإسعاف {a}": "Accidents or danger: {u} in Riyadh, Makkah, Madinah and the Eastern Province; elsewhere police {p}, ambulance {a}",
+
+    "آخر الرسائل": "Latest messages",
+
+    "اضغط لعرض الصورة": "Tap to view photo",
+    "إرسال صورة": "Send photo",
+    "وصلت المحادثة للحد الأقصى من الصور.": "This chat has reached its photo limit.",
 
     // رسائل الخادم
     'الإعلان غير موجود أو انتهت مدته.': 'This post does not exist or has expired.',

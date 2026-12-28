@@ -209,7 +209,6 @@ export const myAsks = {
     },
 };
 
-export const genderText = (gender) => t(gender === 'f' ? 'أنثى' : 'ذكر');
 
 export const myPosts = {
     all: () => store.get('fazaa:mine', []),

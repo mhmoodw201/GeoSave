@@ -206,12 +206,11 @@ select { appearance: none; padding-inline-end: 36px; cursor: pointer; text-overf
 .who > div { display: grid; }
 .avatar { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--brand); color: var(--on-brand); font-weight: 700; font-size: 1.1rem; }
 .alert-buttons:empty { display: none; }
-.form .genders .choice { min-height: var(--control); }
 .ask-form { gap: var(--s3); }
 .choice small { color: var(--muted); font-weight: 400; font-size: 0.75rem; line-height: 1.5; }
 
 /* شاشة المحادثة بملء النافذة */
-body.in-chat { overflow: hidden; }
+html:has(body.in-chat), body.in-chat { overflow: hidden; overscroll-behavior: none; }
 body.in-chat > .top, body.in-chat > .foot, body.in-chat > .tip-bar, body.in-chat > .skip { display: none; }
 .wa { position: fixed; inset: 0; height: 100dvh; z-index: 15; display: flex; flex-direction: column; margin-inline: auto; max-width: 720px; background: light-dark(#efeae2, #0b141a); }
 .wa-head { display: flex; align-items: center; gap: var(--s1); padding: calc(var(--s2) + env(safe-area-inset-top, 0px)) var(--s2) var(--s2); background: var(--card); border-bottom: 1px solid var(--line); }
@@ -223,7 +222,14 @@ body.in-chat > .top, body.in-chat > .foot, body.in-chat > .tip-bar, body.in-chat
 .wa-icon:hover { background: var(--soft); color: var(--brand); }
 .wa-icon .icon { width: 24px; height: 24px; }
 html[dir="rtl"] .back .icon { transform: scaleX(-1); }
-.wa-messages { flex: 1; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; padding: var(--s3) var(--s4); }
+.wa-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wa-messages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; padding: var(--s3) var(--s3); }
+/* الرسائل القليلة تستقر أسفل الشاشة قرب حقل الكتابة */
+.wa-messages > :first-child { margin-top: auto; }
+.wa-jump { position: absolute; bottom: var(--s2); inset-inline-end: var(--s3); display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--muted); box-shadow: 0 2px 8px rgb(0 0 0 / 0.18); cursor: pointer; }
+.wa-jump.new::after { content: ""; position: absolute; top: 0; inset-inline-end: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--brand); }
+.bubble.sending { opacity: 0.7; }
+.bubble.sending .meta .icon { width: 12px; height: 12px; }
 .wa-note { align-self: center; max-width: 34ch; margin-block: var(--s1); padding: var(--s1) var(--s3); border-radius: var(--r-sm); background: light-dark(#fff3c4, #182229); color: light-dark(#5b4a10, #e9d27c); font-size: 0.78rem; text-align: center; }
 .wa-note .icon { display: inline; width: 12px; height: 12px; margin-inline-end: 4px; vertical-align: -1px; }
 .wa-note.status { flex: none; margin-block: var(--s2) calc(var(--s3) + env(safe-area-inset-bottom, 0px)); }
@@ -233,7 +239,7 @@ html[dir="rtl"] .back .icon { transform: scaleX(-1); }
 .bubble.tail { margin-top: var(--s2); }
 .bubble.theirs.tail { border-start-start-radius: 0; }
 .bubble.mine.tail { border-start-end-radius: 0; }
-.bubble p { white-space: pre-wrap; }
+.bubble p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .meta { float: inline-end; display: inline-flex; align-items: center; gap: 3px; margin-block-start: 2px; margin-inline-start: var(--s3); color: var(--muted); font-size: 0.68rem; line-height: 1.6; }
 .tick { display: inline-flex; }
 .tick .icon { width: 15px; height: 15px; }
@@ -243,17 +249,29 @@ html[dir="rtl"] .back .icon { transform: scaleX(-1); }
 .phone-number { display: block; padding-block: var(--s1); font-size: 1.05rem; text-align: center; }
 .phone-actions { display: flex; min-width: 220px; border-top: 1px solid light-dark(#0000001a, #ffffff26); }
 .phone-actions > * { flex: 1; display: flex; align-items: center; justify-content: center; gap: var(--s1); min-height: 40px; border: 0; background: none; color: var(--brand); font: inherit; font-size: 0.85rem; font-weight: 600; text-decoration: none; cursor: pointer; }
-.wa-composer { display: flex; align-items: flex-end; gap: var(--s2); padding: var(--s2) var(--s2) calc(var(--s2) + env(safe-area-inset-bottom, 0px)); }
-.wa-composer .wa-icon { background: var(--card); }
-.wa-composer textarea { flex: 1; width: auto; min-height: 44px; padding: 8px var(--s4); border-radius: 22px; resize: none; line-height: 1.6; }
-.wa-send { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--brand); color: var(--on-brand); cursor: pointer; }
-.wa-send:disabled { opacity: 0.6; }
+.wa-composer { flex: none; display: flex; align-items: flex-end; gap: var(--s2); padding: var(--s2) var(--s2) calc(var(--s2) + env(safe-area-inset-bottom, 0px)); background: var(--card); border-top: 1px solid var(--line); }
+.wa-composer textarea { flex: 1; width: auto; min-width: 0; min-height: 44px; max-height: 128px; padding: 8px var(--s4); border-radius: 22px; resize: none; line-height: 1.6; font-size: 1rem; overflow-y: auto; background-color: var(--bg); }
+.wa-send { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--brand); color: var(--on-brand); cursor: pointer; transition: opacity 0.15s; }
+/* النص الإرشادي يتبع اتجاه الصفحة، وما يكتبه المستخدم يتبع لغته */
+.wa-composer textarea:placeholder-shown { direction: inherit; }
+html[dir="rtl"] .wa-composer textarea:placeholder-shown { direction: rtl; }
+.wa-composer.blank .wa-send { opacity: 0.55; }
 html[dir="rtl"] .wa-send .icon { transform: scaleX(-1); }
-.wa-tray { display: flex; justify-content: center; gap: var(--s6); margin-inline: var(--s2); padding: var(--s3); border-radius: var(--r); background: var(--card); }
-.wa-tray button { display: grid; justify-items: center; gap: var(--s1); min-width: 88px; border: 0; background: none; color: var(--text); font: inherit; font-size: 0.8rem; cursor: pointer; }
+/* مع الكيبورد: لا حاجة لهامش شريط الجوال السفلي، والرأس أقصر */
+.wa.keyboard .wa-composer { padding-bottom: var(--s2); }
+.wa.keyboard .wa-head { padding-top: var(--s1); padding-bottom: var(--s1); }
+body.in-chat .toast { bottom: auto; top: calc(72px + env(safe-area-inset-top, 0px)); }
+.wa-tray { display: flex; justify-content: center; gap: var(--s2); margin-inline: var(--s2); padding: var(--s3) var(--s2); border-radius: var(--r); background: var(--card); }
+.wa-tray button { display: grid; flex: 1; max-width: 120px; justify-items: center; align-content: start; gap: var(--s1); min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 0.8rem; cursor: pointer; }
 .wa-tray button > span { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; color: #fff; }
 .bg-location { background: #0f7a3f; }
 .bg-phone { background: #0b6fbd; }
+.bg-photo { background: #7b4bb7; }
+.photo { position: relative; display: block; width: 240px; max-width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: var(--s2); background: none; cursor: pointer; }
+.photo img { display: block; width: 100%; max-height: 300px; object-fit: cover; }
+.hidden-photo img { filter: blur(18px); transform: scale(1.15); }
+.photo-cover { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.35); color: #fff; font-size: 0.85rem; font-weight: 700; }
+.photo-view img { display: block; max-width: 100%; max-height: 70dvh; margin-inline: auto; border-radius: var(--r-sm); }
 .menu-item { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding-inline: var(--s3); border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .menu-item:hover { background: var(--soft); }
 .code { font-size: 1.6rem; font-weight: 700; text-align: center; letter-spacing: 2px; }
