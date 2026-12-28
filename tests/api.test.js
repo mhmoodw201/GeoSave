@@ -44,7 +44,7 @@ before(async () => {
     const env = { ...process.env };
     for (const name of ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy']) delete env[name];
     server = spawn('npx', ['wrangler', 'pages', 'dev', 'public', '--d1', 'DB', '--compatibility-date=2025-09-01',
-        '--binding', `ADMIN_TOKEN=${ADMIN}`, '--binding', `PUSH_TEST_HOSTS=127.0.0.1:${PUSH_PORT}`, '--binding', 'GEO_TEST=1',
+        '--binding', `ADMIN_TOKEN=${ADMIN}`, '--binding', `PUSH_TEST_HOSTS=127.0.0.1:${PUSH_PORT}`, '--binding', 'GEO_TEST=1', '--binding', 'RESEND_API_KEY=re_test', '--binding', 'FEEDBACK_EMAIL=owner@example.com', '--binding', `RESEND_API=http://127.0.0.1:${PUSH_PORT}`,
         '--binding', 'TELEGRAM_BOT_TOKEN=123:test', '--binding', `TELEGRAM_WEBHOOK_SECRET=${SECRET}`, '--binding', `TELEGRAM_API=http://127.0.0.1:${PUSH_PORT}`,
         '--port', String(PORT), '--persist-to', dir], { stdio: 'ignore', detached: true, env });
     for (let i = 0; i < 120; i++) {
@@ -562,6 +562,36 @@ test('telegram webhook: secret required, location subscribes, nearby requests ar
     await settle(1);
     assert.ok(pushed.some((p) => p.url.endsWith('/sendMessage') && p.body.toString().includes('طلب تواصل')));
     assert.equal((await hook(message({ text: '/stop' }))).status, 200);
+});
+
+test('feedback is stored, emailed safely, limited, and only the admin reads it', async () => {
+    const send = (extra = {}, from = '10.1.1.1') => call('/feedback', { method: 'POST', body: { kind: 'idea', message: 'أضيفوا <b>خريطة</b> للطلبات', name: 'سعد', reply: 'saad@example.com', ...extra }, from });
+    pushed = [];
+    assert.equal((await send({ kind: 'spam' })).status, 400);
+    assert.equal((await send({ message: 'قصير' })).status, 400);
+    const trapped = await send({ website: 'http://bot' });
+    assert.equal(trapped.status, 201);
+    const made = await send();
+    assert.equal(made.status, 201);
+    assert.ok(!JSON.stringify(made.data).includes('owner@'), 'the address never reaches the browser');
+    await settle(1);
+    const mails = pushed.filter((p) => p.url === '/emails').map((p) => JSON.parse(p.body.toString()));
+    assert.equal(mails.length, 1);
+    assert.deepEqual(mails[0].to, ['owner@example.com']);
+    assert.equal(mails[0].reply_to, 'saad@example.com');
+    assert.ok(mails[0].html.includes('&#60;b&#62;') && !mails[0].html.includes('<b>'), 'user text is escaped');
+
+    assert.equal((await call('/admin/feedback')).status, 403);
+    const auth = { Authorization: `Bearer ${ADMIN}` };
+    const { items } = (await call('/admin/feedback', { headers: auth })).data;
+    assert.equal(items.length, 1);
+    assert.equal(items[0].sent, 1);
+    assert.equal((await call(`/admin/feedback/${items[0].id}`, { method: 'DELETE', headers: auth })).status, 200);
+    assert.equal((await call('/admin/feedback', { headers: auth })).data.items.length, 0);
+
+    const statuses = [];
+    for (let i = 0; i < 4; i++) statuses.push((await send({}, '10.1.1.2')).status);
+    assert.deepEqual(statuses, [201, 201, 201, 429]);
 });
 
 test('one network cannot fill the notification list with fake devices', async () => {

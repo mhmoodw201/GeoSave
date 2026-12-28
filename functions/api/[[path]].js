@@ -7,6 +7,7 @@ import { CITY_KINDS, CATEGORIES, ROAD_PROBLEMS, ROAD_HOURS, EXPIRY_DAYS } from '
 import { searchable } from '../../public/assets/js/shared/text.js';
 import { vapidKeys, subscribe, unsubscribe, recipients, notify, cleanupSubs } from '../../lib/push.js';
 import { kilometers, locationMismatch } from '../../lib/geo.js';
+import { createFeedback } from '../../lib/feedback.js';
 import { createRequest, listRequests, thread, removePosts, subId } from '../../lib/chat.js';
 import { webhook, setup, botName, linkFor, notifyNearby } from '../../lib/telegram.js';
 
@@ -206,6 +207,7 @@ async function route(context) {
         else await unsubscribe(db, body);
         return json({ ok: true });
     }
+    if (path === '/feedback' && method === 'POST') return createFeedback(context);
     if (path === '/posts' && method === 'GET') return search(db, url);
     if (path === '/posts' && method === 'POST') return create(db, env, request, context);
 
@@ -316,6 +318,17 @@ async function route(context) {
     }
 
     // الإشراف
+    if (path === '/admin/feedback' && method === 'GET') {
+        await requireAdmin(db, env, request);
+        const { results } = await db.prepare('SELECT id, kind, message, name, reply, sent, created_at AS createdAt FROM feedback ORDER BY created_at DESC LIMIT 100').all();
+        return json({ items: results });
+    }
+    const note = path.match(/^\/admin\/feedback\/([0-9a-f-]{36})$/);
+    if (note && method === 'DELETE') {
+        await requireAdmin(db, env, request);
+        await db.prepare('DELETE FROM feedback WHERE id = ?').bind(note[1]).run();
+        return json({ ok: true });
+    }
     if (path === '/admin/reports' && method === 'GET') {
         await requireAdmin(db, env, request);
         const { results } = await db.prepare(
