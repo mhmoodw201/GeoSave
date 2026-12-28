@@ -132,15 +132,24 @@ test('the platform works worldwide: any country code, far from the known cities'
     assert.equal(normalizePhone('919123456789', '91'), '919123456789');
     assert.equal(normalizePhone('(415) 555-1234', '1'), '14155551234');
     const sydney = { lat: -33.87, lng: 151.21, phone: '0412345678' };
-    assert.equal((await create({ ...sydney, phoneCountry: undefined })).status, 400);
+    // وسط المحيط لا دولة له، فلا بد من اختيار المفتاح
+    assert.equal((await create({ ...sydney, lat: -40, lng: -140, phoneCountry: undefined })).status, 400);
     const made = await create({ ...sydney, phoneCountry: 'AU', title: 'دراجة في سيدني' }, { });
     assert.equal(made.status, 201, JSON.stringify(made.data));
     const owner = await call(`/posts/${made.data.id}`, { headers: { 'X-Manage-Token': made.data.token } });
-    assert.deepEqual([owner.data.item.phone, owner.data.item.country, owner.data.item.city], ['61412345678', 'AU', '']);
+    assert.deepEqual([owner.data.item.phone, owner.data.item.country, owner.data.item.city], ['61412345678', 'AU', 'Sydney']);
     // الاتصال من أستراليا نفسها مقبول ولو بعيداً عن مزوده
     const perth = await call('/posts', { method: 'POST', body: { ...sample(), lat: -31.95, lng: 115.86, phone: '0412345679', phoneCountry: 'AU' }, headers: { 'X-Test-Geo': '-33.87,151.21,AU' } });
     assert.equal(perth.status, 201, JSON.stringify(perth.data));
-    assert.deepEqual((await call('/where', { headers: { 'X-Test-Geo': '-33.87,151.21,AU' } })).data, { country: 'AU' });
+    assert.deepEqual((await call('/where', { headers: { 'X-Test-Geo': '-33.87,151.21,AU' } })).data, { country: 'AU', city: '' });
+    const places = [['35.68,139.76', 'JP', 'Tokyo'], ['51.51,-0.13', 'GB', 'London'], ['24.71,46.68', 'SA', 'الرياض'], ['31.77,35.21', 'PS', 'القدس'], ['36.01,-5.6', 'ES', null], ['-40,-140', '', '']];
+    for (const [point, country, city] of places) {
+        const [lat, lng] = point.split(',');
+        const { data } = await call(`/where?lat=${lat}&lng=${lng}`);
+        assert.equal(data.country, country, point);
+        if (city !== null) assert.equal(data.city, city, point);
+    }
+    assert.equal((await call('/where?lat=999&lng=0')).status, 400);
 });
 
 test('location is required, and country and city come from it, not from the form', async () => {

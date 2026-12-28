@@ -1,7 +1,7 @@
 // الرئيسية: تحديد المكان، البحث، عرض التفاصيل، والتواصل.
 import { CATEGORIES, CITY_KINDS, ROAD_PROBLEMS, RADII, ROAD_RADII } from './shared/data.js';
 import {
-    $, api, el, icon, itemIcon, countText, toast, dialog, copy, store, fillSelect, position, nearestCity, locatedText,
+    $, api, el, icon, itemIcon, countText, toast, dialog, copy, store, fillSelect, position, placeAt, findPlace, locatedText,
     kindBadge, distanceText, placeText, emergencyText, mapsLink, since, myPosts, myAsks, titleText, t,
 } from './ui.js';
 import { lang } from './i18n.js';
@@ -38,11 +38,14 @@ function saveRadius() {
 
 function use(point) {
     state.point = point;
-    const near = nearestCity(point);
-    state.city = near && { country: near.country, city: near.city };
+    const show = (near) => {
+        state.city = near?.city ? { country: near.country, city: near.city } : null;
+        $('where-status').textContent = locatedText(point);
+        placeLabel();
+    };
+    show(placeAt(point));
+    findPlace(point).then((near) => { if (state.point === point) show(near); });
     detectCountry(point).then((country) => { $('emergency').textContent = emergencyText(country); });
-    $('where-status').textContent = locatedText(point);
-    placeLabel();
 }
 
 /** الموافقة تُطلب مرة واحدة، ويمكن تغييرها من لوحة المكان */

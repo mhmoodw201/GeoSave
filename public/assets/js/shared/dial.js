@@ -25,5 +25,11 @@ export const DIAL = Object.freeze({
     TM: '993', TN: '216', TO: '676', TR: '90', TT: '1868', TV: '688', TW: '886', TZ: '255',
     UA: '380', UG: '256', US: '1', UY: '598', UZ: '998', VA: '39', VC: '1784', VE: '58',
     VN: '84', VU: '678', WS: '685', XK: '383', YE: '967', ZA: '27', ZM: '260', ZW: '263',
+    AC: '247', AI: '1', AS: '1', AW: '297', AX: '358', BL: '590', BM: '1', BQ: '599',
+    CC: '61', CK: '682', CW: '599', CX: '61', EH: '212', FK: '500', FO: '298', GF: '594',
+    GG: '44', GI: '350', GL: '299', GP: '590', GU: '1', IM: '44', IO: '246', JE: '44',
+    KY: '1', MF: '590', MP: '1', MQ: '596', MS: '1', NC: '687', NF: '672', NU: '683',
+    PF: '689', PM: '508', RE: '262', SH: '290', SJ: '47', SX: '1', TA: '290', TC: '1',
+    TK: '690', VG: '1', VI: '1', WF: '681', YT: '262',
 });
 export const dialOf = (country) => (Object.hasOwn(DIAL, country) ? DIAL[country] : '');

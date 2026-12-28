@@ -97,6 +97,10 @@
 
 البريد لا يُكتب في الكود. لم يُجرَّب مع Resend الحقيقي (اختُبر بخادم وهمي).
 
+## مصادر البيانات
+
+أسماء المدن خارج القائمة العربية من [GeoNames](https://www.geonames.org) برخصة [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)، ومفاتيح الاتصال مطابقة لقاعدة [libphonenumber](https://github.com/google/libphonenumber).
+
 ## التطوير محلياً
 
 ```bash

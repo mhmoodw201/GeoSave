@@ -1,5 +1,5 @@
 // دولة الزائر: لمفتاح الرقم ورقم الطوارئ. القائمة قابلة للتغيير دائماً.
-import { api, el, nearestCity, t, isEnglish } from './ui.js';
+import { api, el, findPlace, t, isEnglish } from './ui.js';
 import { DIAL, dialOf } from './shared/dial.js';
 
 const names = new Intl.DisplayNames([isEnglish ? 'en' : 'ar'], { type: 'region' });
@@ -9,8 +9,8 @@ const label = (code) => {
 
 /** أقرب مدينة نعرفها، ثم دولة الاتصال، ثم منطقة لغة الجهاز */
 export async function detectCountry(point) {
-    const near = point && nearestCity(point);
-    if (near) return near.country;
+    const near = point && await findPlace(point);
+    if (dialOf(near?.country)) return near.country;
     const { country } = await api('/where').catch(() => ({ country: '' }));
     if (dialOf(country)) return country;
     const region = (navigator.languages || [navigator.language]).map((tag) => tag.split('-')[1]?.toUpperCase()).find(dialOf);

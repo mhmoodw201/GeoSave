@@ -119,17 +119,34 @@ export function position() {
             if (error.code === 1) throw error;
             return read({ enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
         })
-        .then(({ coords }) => ({ lat: coords.latitude, lng: coords.longitude, accuracy: Math.round(coords.accuracy) }))
+        .then(async ({ coords }) => {
+            const point = { lat: coords.latitude, lng: coords.longitude, accuracy: Math.round(coords.accuracy) };
+            await findPlace(point); // ليظهر اسم المكان في أي بلد
+            return point;
+        })
         .catch((error) => {
             const denied = error.code === 1;
             throw Object.assign(new Error(t(denied ? 'لم تسمح بالوصول للموقع. فعّل إذن الموقع ثم حاول مرة أخرى.' : 'تعذر تحديد موقعك. فعّل خدمة الموقع ثم حاول مرة أخرى.')), { denied });
         });
 }
 
+// اسم المكان من الخادم بإحداثيات مقربة (نحو كيلومتر)، وقائمة المدن العربية احتياط دون اتصال
+const places = new Map();
+const spot = ({ lat, lng }) => `lat=${lat.toFixed(2)}&lng=${lng.toFixed(2)}`;
+export const placeAt = (point) => places.get(spot(point)) || nearestCity(point);
+
+export async function findPlace(point) {
+    if (!places.has(spot(point))) {
+        const found = await api(`/where?${spot(point)}`).catch(() => null);
+        if (found) places.set(spot(point), found);
+    }
+    return placeAt(point);
+}
+
 /** «تم تحديد موقعك: الرياض (بدقة 20 م)» */
 export function locatedText(point) {
-    const near = nearestCity(point);
-    const where = near ? t('تم تحديد موقعك: {city}', { city: t(near.city) }) : t('تم تحديد موقعك.');
+    const near = placeAt(point);
+    const where = near?.city ? t('تم تحديد موقعك: {city}', { city: t(near.city) }) : t('تم تحديد موقعك.');
     return point.accuracy ? `${where} ${t('(بدقة {n} م)', { n: point.accuracy })}` : where;
 }
 
