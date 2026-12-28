@@ -161,7 +161,13 @@ export function distanceText(item) {
     return item.distance < 1 ? t('أقل من 1 كم') : t('{n} كم', { n: numbers.format(item.distance) });
 }
 
-export const emergencyText = (code) => t('للحوادث والخطر اتصل بالطوارئ: {n}', { n: EMERGENCY[code] || '112' });
+export function emergencyText(code) {
+    const numbers = EMERGENCY[code];
+    if (!numbers) return t('للحوادث والخطر اتصل برقم الطوارئ في بلدك؛ ويعمل 112 من أغلب الجوالات.');
+    if (typeof numbers === 'string') return t('للحوادث والخطر اتصل بالطوارئ: {n}', { n: numbers });
+    if (Array.isArray(numbers)) return t('للحوادث والخطر: الشرطة {p}، الإسعاف {a}', { p: numbers[0], a: numbers[1] });
+    return t('للحوادث والخطر: {u} في الرياض ومكة والمدينة والشرقية، وفي غيرها الشرطة {p} والإسعاف {a}', { u: numbers.unified, p: numbers.police, a: numbers.ambulance });
+}
 
 export const mapsLink = ({ lat, lng }) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 

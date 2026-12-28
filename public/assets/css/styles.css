@@ -89,7 +89,7 @@ button.nav { border: 0; background: none; font: inherit; font-weight: 700; curso
 /* زر الإضافة دائرة بارزة في الوسط */
 .tabbar > a.btn .icon { width: 50px; height: 50px; margin-top: -22px; padding: 13px; border-radius: 50%; background: var(--brand); color: var(--on-brand); box-shadow: 0 0 0 4px var(--card), 0 4px 10px rgb(0 0 0 / 0.2); }
 .tabbar > a.btn { color: var(--brand); }
-.tabbar .inbox-count { position: absolute; top: 5px; inset-inline-start: calc(50% + 4px); inset-inline-end: auto; }
+.tabbar > .nav .inbox-count { position: absolute; top: 5px; inset-inline-start: calc(50% + 4px); inset-inline-end: auto; }
 body.has-tabbar { padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)); }
 body.has-tabbar .toast { bottom: calc(var(--tabbar) + var(--s4) + env(safe-area-inset-bottom, 0px)); }
 /* زر الإضافة في الشريط يغني عن زر الرئيسية المكرر */
