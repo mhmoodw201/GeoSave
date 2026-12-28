@@ -139,7 +139,7 @@ function tick() {
 
 const nav = document.querySelector('header nav');
 if (nav) {
-    button.append(icon('bell'), badge);
+    button.append(icon('bell'), el('span', { class: 'tab-label' }, t('الإشعارات')), badge);
     button.addEventListener('click', open);
     nav.prepend(button);
     paint();

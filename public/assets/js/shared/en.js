@@ -427,6 +427,8 @@ export const EN = {
     "لا توجد رسائل.": "No messages.",
     "وسيلة الرد": "Reply contact",
 
+    "التنقل السريع": "Quick navigation",
+
     // رسائل الخادم
     'الإعلان غير موجود أو انتهت مدته.': 'This post does not exist or has expired.',
     'الإعلان غير موجود.': 'This post does not exist.',
