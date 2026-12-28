@@ -70,3 +70,15 @@ export const CATEGORIES = {
 export const RADII = [1, 3, 5, 10, 25, 50];
 export const EXPIRY_DAYS = 60;
 export const LIMITS = { title: 80, description: 600, name: 40, area: 60, city: 60, imageBytes: 150 * 1024 };
+
+/** أقرب مدينة معروفة لإحداثيات. max بالكيلومترات؛ Infinity لمعرفة الدولة الأقرب دائماً */
+export function nearestCity({ lat, lng }, max = 120) {
+    let best = null;
+    for (const country of COUNTRIES) {
+        for (const city of country.cities) {
+            const distance = Math.hypot(city.lat - lat, (city.lng - lng) * Math.cos((lat * Math.PI) / 180)) * 111;
+            if (distance <= max && (!best || distance < best.distance)) best = { country: country.code, dial: country.dial, city: city.name, distance };
+        }
+    }
+    return best;
+}

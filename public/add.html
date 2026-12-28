@@ -42,13 +42,9 @@
             <div class="field"><span>صورة <span class="muted small">(اختيارية)</span></span><label class="upload"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#camera"/></svg><span id="upload-text">أضف صورة للغرض</span><input type="file" id="image" class="sr-only" accept="image/*"></label></div>
             <img id="preview" class="preview" alt="معاينة الصورة" width="480" height="360" hidden>
             <fieldset><legend>المكان</legend>
-                <div class="row">
-                    <label>الدولة<select name="country" id="country" required></select></label>
-                    <label>المدينة<select name="city" id="city" required></select></label>
-                </div>
+                <button type="button" class="btn primary" id="use-gps"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#locate"/></svg><span>حدد موقعي بدقة</span></button>
+                <p id="where-status" class="muted small" aria-live="polite">نحدد موقعك تلقائياً. اسمح بالوصول للموقع.</p>
                 <label><span>الحي <span class="muted small">(اختياري)</span></span><input name="area" id="area" maxlength="60" autocomplete="address-level3" placeholder="مثال: حي النرجس…"></label>
-                <button type="button" class="btn" id="use-gps"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#locate"/></svg><span>حدد موقعي بدقة</span></button>
-                <p id="where-status" class="muted small" aria-live="polite">بدون تحديد الموقع يُستخدم مركز المدينة.</p>
             </fieldset>
             <fieldset><legend>التواصل</legend>
                 <label>اسمك أو كنيتك<input name="name" id="name" required minlength="2" maxlength="40" autocomplete="nickname"></label>

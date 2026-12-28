@@ -157,7 +157,7 @@ select { appearance: none; padding-inline-end: 36px; cursor: pointer; text-overf
 .card.mine .thumb { background: var(--card); }
 .badges { display: flex; flex-wrap: wrap; gap: var(--s1); }
 .badge.yours { background: var(--brand); color: var(--on-brand); }
-.pending { font-size: 0.85rem; font-weight: 700; color: var(--danger); }
+.new-requests { font-size: 0.85rem; font-weight: 700; color: var(--danger); }
 
 /* طلبات التواصل والمحادثة */
 .request.accepted { border: 2px solid var(--brand); }

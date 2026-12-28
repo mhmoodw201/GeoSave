@@ -124,11 +124,13 @@ test('create, search by distance, hide phone until requested', async () => {
     assert.equal(far.data.items.length, 0);
 });
 
-test('posts without an exact location show across their city', async () => {
-    const made = await create({ precise: false, title: 'غسالة للإعارة', city: 'جدة', lat: 21.4858, lng: 39.1925 });
-    const search = (city) => call(`/posts?lat=21.62&lng=39.11&radius=3&country=SA&city=${encodeURIComponent(city)}`);
-    assert.ok((await search('جدة')).data.items.some((p) => p.id === made.data.id), 'same city');
-    assert.ok(!(await search('الرياض')).data.items.some((p) => p.id === made.data.id), 'another city');
+test('location is required, and country and city come from it, not from the form', async () => {
+    assert.equal((await create({ precise: false })).status, 400);
+    assert.equal((await create({ lat: undefined, lng: undefined })).status, 400);
+    const made = await create({ country: 'EG', city: 'القاهرة', lat: 21.49, lng: 39.19, phone: '0512121212' });
+    assert.equal(made.status, 201, JSON.stringify(made.data));
+    const item = (await call(`/posts/${made.data.id}`)).data.item;
+    assert.deepEqual([item.country, item.city, item.precise], ['SA', 'جدة', true]);
 });
 
 test('filters by kind and category; rentals no longer exist', async () => {
@@ -144,7 +146,7 @@ test('filters by kind and category; rentals no longer exist', async () => {
 
 test('rejects invalid input', async () => {
     const bad = [
-        { kind: 'constructor' }, { category: 'x' }, { title: 'ab' }, { title: 'x'.repeat(81) }, { country: 'ZZ' }, { phone: '123' },
+        { kind: 'constructor' }, { category: 'x' }, { title: 'ab' }, { title: 'x'.repeat(81) }, { precise: false }, { phone: '123' },
         { phone: { $ne: null } }, { lat: 91 }, { lat: null }, { whatsapp: false, call: false }, { acceptTerms: 'yes' },
         { website: 'spam' },
         { image: Buffer.from('<svg onload=alert(1)>').toString('base64') }, { image: Buffer.alloc(160_000, 0xff).toString('base64') },

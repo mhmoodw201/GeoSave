@@ -1,7 +1,7 @@
 // الرئيسية: تحديد المكان، البحث، عرض التفاصيل، والتواصل.
 import { CATEGORIES, CITY_KINDS, ROAD_PROBLEMS, RADII, ROAD_RADII } from './shared/data.js';
 import {
-    $, api, el, icon, itemIcon, countText, toast, dialog, copy, store, fillSelect, countryCity, position, nearestCity,
+    $, api, el, icon, itemIcon, countText, toast, dialog, copy, store, fillSelect, position, nearestCity, locatedText,
     kindBadge, distanceText, placeText, emergencyText, mapsLink, since, myPosts, myAsks, titleText, t,
 } from './ui.js';
 import { lang } from './i18n.js';
@@ -11,8 +11,7 @@ import { pushSupported, isIos, pushPrefs, enablePush, disablePush, refreshPush, 
 const grid = $('grid');
 const form = $('search');
 const more = $('more');
-const saved = store.get('fazaa:place', null);
-const state = { point: null, city: null, kind: '', page: 1, request: 0, section: 'city', gps: false };
+const state = { point: null, city: null, kind: '', page: 1, request: 0, section: 'city' };
 const isRoad = () => state.section === 'road';
 
 /** إعلاناتي الحية من الخادم: id → { entry, item } */
@@ -23,46 +22,37 @@ function fillFilters() {
     fillSelect($('radius'), (isRoad() ? ROAD_RADII : RADII).map((r) => [r, t('{n} كم', { n: r })]), radii());
     fillSelect($('category'), [['', t(isRoad() ? 'كل الأعطال' : 'كل التصنيفات')], ...Object.entries(isRoad() ? ROAD_PROBLEMS : CATEGORIES).map(([value, label]) => [value, t(label)])]);
 }
-const place = countryCity($('country'), $('city'), saved, () => useCity());
-
 /** سطر المكان المختصر: المدينة والمسافة */
 function placeLabel() {
-    const where = state.gps ? (state.city ? t('موقعي في {city}', { city: t(state.city.city) }) : t('موقعي الحالي')) : t($('city').value);
+    const where = !state.point ? t('حدد موقعك') : state.city ? t(state.city.city) : t('موقعي الحالي');
     $('place-label').textContent = t('{where} · {n} كم', { where, n: $('radius').value });
 }
 
-function savePlace() {
-    store.set('fazaa:place', { country: $('country').value, city: $('city').value });
+function saveRadius() {
     store.set('fazaa:radius', { ...store.get('fazaa:radius', {}), [state.section]: $('radius').value });
-    $('emergency').textContent = emergencyText($('country').value);
     placeLabel();
 }
 
-function useCity() {
-    const city = place.city();
-    state.gps = false;
-    state.point = { lat: city.lat, lng: city.lng };
-    state.city = { country: $('country').value, city: city.name };
-    $('where-status').textContent = '';
-    savePlace();
-    search();
-}
-
-async function useGps() {
+/** لا قوائم مدن: القريب يُحسب من موقع الجهاز فقط */
+async function locate() {
     $('use-gps').disabled = true;
-    $('where-status').textContent = t('جارٍ تحديد موقعك…');
+    if (!state.point) grid.replaceChildren(emptyState(t('جارٍ تحديد موقعك…'), t('اسمح بالوصول للموقع لنعرض القريب منك.')));
     try {
         state.point = await position();
-        state.gps = true;
         const near = nearestCity(state.point);
-        if (near) place.set(near.country, near.city);
         state.city = near && { country: near.country, city: near.city };
-        savePlace();
-        $('where-status').textContent = '';
+        $('emergency').textContent = emergencyText(nearestCity(state.point, Infinity).country);
+        $('where-status').textContent = locatedText(state.point);
+        placeLabel();
         search();
     } catch (error) {
-        useCity();
-        $('where-status').textContent = error.message;
+        $('where-status').textContent = '';
+        if (state.point) toast(error.message);
+        else {
+            $('count').textContent = '';
+            grid.replaceChildren(emptyState(t('حدد موقعك لترى القريب منك'), error.message,
+                el('button', { type: 'button', class: 'btn primary', onclick: locate }, icon('locate'), t('حدد موقعي بدقة'))));
+        }
     } finally {
         $('use-gps').disabled = false;
     }
@@ -92,7 +82,7 @@ function card(item) {
                 el('div', { class: 'badges' }, mine && el('span', { class: 'badge yours' }, t('إعلانك')), kindBadge(item.kind), status && el('span', { class: 'badge' }, t(status))),
                 el('h3', { dir: 'auto' }, titleText(item)),
                 facts(item),
-                mine?.pending ? el('p', { class: 'pending' }, t('طلبات تواصل جديدة: {n}', { n: mine.pending })) : null)));
+                mine?.pending ? el('p', { class: 'new-requests' }, t('طلبات تواصل جديدة: {n}', { n: mine.pending })) : null)));
 }
 
 function emptyState(title, text, action) {
@@ -369,8 +359,8 @@ let typing;
 form.elements.q.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(search, 400); });
 form.elements.category.addEventListener('change', search);
 form.addEventListener('submit', (event) => { event.preventDefault(); clearTimeout(typing); search(); });
-$('radius').addEventListener('change', () => { savePlace(); search(); });
-$('use-gps').addEventListener('click', useGps);
+$('radius').addEventListener('change', () => { saveRadius(); search(); });
+$('use-gps').addEventListener('click', locate);
 more.addEventListener('click', () => { state.page += 1; load(true); });
 function setSection(section) {
     state.section = section;
@@ -385,6 +375,7 @@ function setSection(section) {
     form.elements.q.value = '';
     form.elements.q.closest('label').hidden = isRoad();
     fillFilters();
+    placeLabel();
 }
 
 function onHash() {
@@ -456,7 +447,7 @@ function alertsDialog() {
         try {
             // الإذن أولاً لأنه يجب أن يأتي مباشرة بعد الضغط، ثم الموقع
             if ((await Notification.requestPermission()) !== 'granted') throw new Error(t('لم تسمح بالإشعارات. فعّلها من إعدادات المتصفح.'));
-            const point = await position().catch(() => state.point);
+            const point = await position();
             await enablePush({
                 road: road.check.checked ? Number(road.select.value) : 0,
                 city: city.check.checked ? Number(city.select.value) : 0,
@@ -500,9 +491,8 @@ setInterval(async () => {
     if (isRoad() || own.size) load(false, true);
 }, 30_000);
 
-// نبدأ بالمدينة المحفوظة فوراً دون طلب إذن الموقع
 setSection(location.hash === '#road' ? 'road' : 'city');
-useCity();
+locate();
 // بعد معرفة إعلاناتي نعيد العرض لتمييزها، ثم نفتح الإعلان المطلوب بالرابط
 showMine().then(() => {
     if (own.size) search();
