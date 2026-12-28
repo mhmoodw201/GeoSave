@@ -127,7 +127,7 @@ export const EN = {
     'افتح فزعة من الأيقونة، ثم اضغط زر الجرس واسمح بالإشعارات.': 'Open Fazaa from the icon, tap the bell button and allow notifications.',
     'يلزم iOS 16.4 أو أحدث.': 'Requires iOS 16.4 or newer.',
     'على الأندرويد والحاسوب': 'On Android and computers',
-    'اضغط زر الجرس في الصفحة الرئيسية.': 'Tap the bell button on the home page.',
+    'اضغط زر الجرس أعلى الصفحة ثم «تنبيه طلبات الفزعة القريبة».': 'Tap the bell at the top, then “Alerts for nearby help requests”.',
     'اختر المسافة، ثم اسمح بالإشعارات والموقع.': 'Choose a distance, then allow notifications and location.',
     'إذا انتقلت لمكان آخر، افتح النافذة واضغط «حفظ وتحديث موقعي».': 'If you move, open the window and tap “Save and update my location”.',
     'سلامتك أولاً': 'Safety first',
@@ -389,6 +389,14 @@ export const EN = {
     "هذا الإعلان خاص: أرسل طلب تواصل.": "This post is private: send a contact request.",
     "هذا الإعلان عام: تواصل مباشرة.": "This post is public: contact directly.",
     "موقعك لا يطابق اتصالك بالإنترنت. أوقف VPN ثم أعد تحديد موقعك.": "Your location does not match your internet connection. Turn off your VPN and locate again.",
+
+    "رسائل جديدة: {n}": "New messages: {n}",
+    "قُبل طلبك": "Your request was accepted",
+    "طلب فزعة": "Help request",
+    "الإشعارات: {n} جديدة": "Notifications: {n} new",
+    "لا توجد إشعارات جديدة.": "No new notifications.",
+    "تنبيه طلبات التواصل على إعلانك:": "Alerts for contact requests on your post:",
+    "تنبيه طلبات الفزعة القريبة": "Alerts for nearby help requests",
 
     // رسائل الخادم
     'الإعلان غير موجود أو انتهت مدته.': 'This post does not exist or has expired.',

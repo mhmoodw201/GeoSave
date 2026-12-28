@@ -217,8 +217,11 @@ async function route(context) {
             if (request.headers.get('X-Manage-Token')) {
                 await rateLimit(db, `manage:${await visitorId(db, env, request)}`, 300, 3600);
                 await requireOwner(db, request, id);
-                const row = await db.prepare(`SELECT ${COLUMNS}, phone, paused, contacts, hidden, (SELECT COUNT(*) FROM requests WHERE post_id = posts.id AND status = 'pending') AS pending FROM posts WHERE id = ?`).bind(id).first();
-                return json({ item: { ...publicPost(row), paused: Boolean(row.paused), hidden: Boolean(row.hidden), expired: row.expires_at <= Date.now(), contacts: row.contacts, pending: row.pending, phone: row.phone } });
+                const row = await db.prepare(`SELECT ${COLUMNS}, phone, paused, contacts, hidden, (SELECT COUNT(*) FROM requests WHERE post_id = posts.id AND status = 'pending') AS pending,
+                    (SELECT id FROM requests WHERE post_id = posts.id AND status = 'accepted') AS chat,
+                    (SELECT COUNT(*) FROM messages m JOIN requests r ON r.id = m.request_id WHERE r.post_id = posts.id AND r.status = 'accepted' AND m.sender = 'helper' AND m.id > r.read_owner) AS unread
+                    FROM posts WHERE id = ?`).bind(id).first();
+                return json({ item: { ...publicPost(row), paused: Boolean(row.paused), hidden: Boolean(row.hidden), expired: row.expires_at <= Date.now(), contacts: row.contacts, pending: row.pending, chat: row.chat, unread: row.unread, phone: row.phone } });
             }
             return json({ item: publicPost(await findPost(db, id)) });
         }
