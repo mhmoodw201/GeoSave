@@ -289,9 +289,16 @@ test('contact requests: owner accepts one, phone and location travel only when s
     const context = `${first.data.id}|helper`;
     const sealed = await seal(forHelper, { type: 'text', value: 'أنا في الطريق' }, context);
     assert.equal((await post('messages', { sealed }, helper)).status, 201);
+    // زر الإشعارات: يعدّ غير المقروء دون أن يحسبه قراءة
+    for (let i = 0; i < 2; i++) assert.equal((await call(`${url}?peek=1`, { headers: owner })).data.unread, 1);
+    const summary = (await call(`/posts/${made.id}`, { headers: owner })).data.item;
+    assert.deepEqual([summary.unread, summary.chat], [1, first.data.id]);
+    assert.equal((await call(`${url}?peek=1`, { headers: helper })).data.unread, 0);
+    assert.equal((await call(`${url}?peek=1`)).status, 403);
     const seen = (await call(url, { headers: owner })).data;
     assert.equal(seen.messages.length, 1);
     assert.ok(!JSON.stringify(seen).includes('الطريق"'));
+    assert.equal((await call(`${url}?peek=1`, { headers: owner })).data.unread, 0);
     assert.deepEqual(await unseal(forOwner, seen.messages[0].body, context), { type: 'text', value: 'أنا في الطريق' });
     assert.equal(await unseal(forOwner, seen.messages[0].body, `${second.id}|helper`), null, 'bound to its chat');
     assert.equal(await unseal(forOwner, seen.messages[0].body, `${first.data.id}|owner`), null, 'bound to its sender');

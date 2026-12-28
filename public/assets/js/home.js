@@ -433,13 +433,6 @@ $('search-toggle').addEventListener('click', () => {
     if (!$('search-panel').hidden && !isRoad()) form.elements.q.focus();
 });
 
-function alertsLabel() {
-    const on = Boolean(pushPrefs()?.road || pushPrefs()?.city);
-    $('alerts').classList.toggle('on', on);
-    $('alerts').setAttribute('aria-label', t(on ? 'الإشعارات مفعّلة · تعديل' : 'نبّهني بالطلبات القريبة'));
-    $('alerts').title = $('alerts').getAttribute('aria-label');
-}
-
 /** يظهر إن كان البوت مربوطاً: التنبيه عبر تلجرام لا يحتاج إضافة للشاشة الرئيسية */
 function telegramLink() {
     const link = el('a', { class: 'btn block', target: '_blank', rel: 'noopener noreferrer', hidden: true }, icon('send'), t('أو نبّهني عبر تلجرام'));
@@ -484,7 +477,6 @@ function alertsDialog() {
                 city: city.check.checked ? Number(city.select.value) : 0,
                 lat: point.lat, lng: point.lng,
             });
-            alertsLabel();
             node.close();
             toast(t('تم التفعيل. بننبهك بالقريب منك'));
         } catch (error) {
@@ -497,7 +489,6 @@ function alertsDialog() {
         off.disabled = true;
         try {
             await disablePush();
-            alertsLabel();
             node.close();
             toast(t('توقفت الإشعارات'));
         } catch (error) {
@@ -511,8 +502,11 @@ function alertsDialog() {
         save, off].filter(Boolean));
 }
 
-$('alerts').addEventListener('click', alertsDialog);
-alertsLabel();
+window.addEventListener('fazaa:alerts', (event) => {
+    event.preventDefault();
+    alertsDialog();
+});
+if (location.hash === '#alerts') alertsDialog();
 refreshPush();
 
 // طلبات الطريق تتحدث تلقائياً كل دقيقة
