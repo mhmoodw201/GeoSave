@@ -5,6 +5,7 @@ import {
     kindBadge, distanceText, placeText, emergencyText, mapsLink, since, myPosts, myAsks, titleText, t,
 } from './ui.js';
 import { lang } from './i18n.js';
+import { createKeys, saveKeys } from './crypto.js';
 import './tips.js';
 import { pushSupported, isIos, pushPrefs, enablePush, disablePush, refreshPush, ownEndpoint } from './push.js';
 
@@ -148,8 +149,35 @@ function search() {
     load();
 }
 
+/** إعلان عام: صاحبه اختار إظهار رقمه */
+function directContact(item) {
+    const box = el('div', { class: 'contact' });
+    const show = el('button', { type: 'button', class: 'btn primary block direct' }, icon('phone'), t('تواصل مباشرة'));
+    show.addEventListener('click', async () => {
+        show.disabled = true;
+        try {
+            const c = await api(`/posts/${item.id}/contact`, { method: 'POST' });
+            const message = encodeURIComponent(t('السلام عليكم، شفت إعلانك "{title}" في فزعة.', { title: titleText(item) }));
+            const number = el('input', { readonly: true, dir: 'ltr', value: `+${c.phone}`, 'aria-label': t('رقم التواصل') });
+            box.replaceChildren(...[
+                el('div', { class: 'row-actions' },
+                    el('a', { class: 'btn whatsapp', href: `https://wa.me/${c.phone}?text=${message}`, target: '_blank', rel: 'noopener noreferrer' }, icon('chat'), t('واتساب')),
+                    el('a', { class: 'btn primary', href: `tel:+${c.phone}` }, icon('phone'), t('اتصال'))),
+                c.lat !== undefined && el('a', { class: 'btn block', href: mapsLink(c), target: '_blank', rel: 'noopener noreferrer' }, icon('pin'), t('افتح موقعه في الخرائط')),
+                el('div', { class: 'number' }, number, el('button', { type: 'button', class: 'btn small', onclick: () => copy(number.value, number) }, t('نسخ'))),
+            ].filter(Boolean));
+        } catch (error) {
+            toast(error.message);
+            show.disabled = false;
+        }
+    });
+    box.append(show);
+    return box;
+}
+
 /** الفازع لا يرى رقماً: يرسل طلباً ويقرر صاحب الإعلان */
 function contactSection(item) {
+    if (item.open) return directContact(item);
     const box = el('div', { class: 'contact' });
     const follow = (ask) => box.replaceChildren(el('a', { class: 'btn primary block', href: `/chat#r=${ask.id}` }, icon('chat'), t('متابعة طلبك')));
     const sent = myAsks.all().find((a) => a.postId === item.id);
@@ -183,11 +211,14 @@ function askForm(item, follow) {
         if (!chosen) return toast(t('اختر: ذكر أو أنثى.'));
         submit.disabled = true;
         try {
+            // مفتاحا التشفير: الخاص يبقى في هذا الجهاز
+            const keys = await createKeys();
             const point = item.precise && distance.checked ? await position().catch(() => null) : null;
             const result = await api(`/posts/${item.id}/requests`, {
                 method: 'POST',
-                body: { name: name.value, gender: chosen, note: note.value, ...(point ? { lat: point.lat, lng: point.lng } : {}), lang, pushEndpoint: await ownEndpoint() },
+                body: { name: name.value, gender: chosen, note: note.value, ...(point ? { lat: point.lat, lng: point.lng } : {}), lang, key: keys.publicKey, pushEndpoint: await ownEndpoint() },
             });
+            await saveKeys(result.id, keys);
             store.set('fazaa:me', { ...me, name: name.value.trim(), gender: chosen });
             const ask = { id: result.id, token: result.token, postId: item.id, title: titleText(item) };
             const saved = myAsks.add(ask);
@@ -280,7 +311,7 @@ function ownerSection(item, entry, node) {
             stop.disabled = false;
         }
     });
-    return el('div', { class: 'contact' }, requests, stop);
+    return el('div', { class: 'contact' }, item.open ? el('p', { class: 'muted' }, t('هذا طلبك.')) : requests, stop);
 }
 
 /** يجلب إعلاناتي، ويذكر صاحب طلب الطريق النشط بإيقافه */
@@ -316,7 +347,7 @@ async function showMine() {
     });
     banner.replaceChildren(
         el('p', {}, t('طلبك «{title}» شغال. طلبات تواصل جديدة: {n}', { title: titleText(item), n: item.pending })),
-        el('div', { class: 'row-actions' }, el('a', { class: 'btn small', href: `/chat#post=${entry.id}` }, t('طلبات التواصل')), stop));
+        el('div', { class: 'row-actions' }, item.open ? '' : el('a', { class: 'btn small', href: `/chat#post=${entry.id}` }, t('طلبات التواصل')), stop));
 }
 
 function open(item) {

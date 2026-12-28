@@ -70,7 +70,7 @@ form.addEventListener('submit', async (event) => {
                 kind: 'road', category: fields.problem.value, description: fields.description.value,
                 area: '',
                 lat: point.lat, lng: point.lng, precise: true,
-                name: fields.namedItem('name').value, phone: fields.phone.value, whatsapp: true, call: true, lang,
+                name: fields.namedItem('name').value, phone: fields.phone.value, whatsapp: true, call: true, lang, open: fields.mode.value === 'public',
                 acceptTerms: true, website: fields.website.value, turnstile: turnstileToken, pushEndpoint: await ownEndpoint(),
             },
         });
@@ -87,8 +87,11 @@ form.addEventListener('submit', async (event) => {
 
 function done({ id, token, notified }) {
     const headers = { 'X-Manage-Token': token };
+    const open = fields.mode.value === 'public';
+    $('requests').hidden = open;
     $('requests').href = `/chat#post=${id}`;
-    $('alerts-box').replaceChildren(alertButtons({ telegram: `/posts/${id}/telegram`, headers }));
+    if (open) $('seen').textContent = t('رقمك وموقعك ظاهران لمن يطلب التواصل.');
+    else $('alerts-box').replaceChildren(alertButtons({ telegram: `/posts/${id}/telegram`, headers }));
     $('manage-link').value = `${location.origin}/my#manage=${id}.${token}`;
     form.hidden = true;
     $('notified').textContent = notified
@@ -101,7 +104,7 @@ function done({ id, token, notified }) {
         if (document.hidden) return;
         try {
             const { item } = await api(`/posts/${id}`, { headers });
-            if (item.contacts) $('seen').textContent = t('وصلك {n} من طلبات التواصل. اقبل أحدها.', { n: item.contacts });
+            if (item.contacts) $('seen').textContent = t(item.open ? 'طُلب رقمك {n} مرة. انتظر الاتصال.' : 'وصلك {n} من طلبات التواصل. اقبل أحدها.', { n: item.contacts });
         } catch (error) {
             if (error.status === 404) clearInterval(timer);
         }

@@ -6,16 +6,17 @@ import { parsePost, number } from '../../lib/validate.js';
 import { CITY_KINDS, CATEGORIES, ROAD_PROBLEMS, ROAD_HOURS, EXPIRY_DAYS } from '../../public/assets/js/shared/data.js';
 import { searchable } from '../../public/assets/js/shared/text.js';
 import { vapidKeys, subscribe, unsubscribe, recipients, notify, cleanupSubs } from '../../lib/push.js';
-import { kilometers } from '../../lib/geo.js';
+import { kilometers, locationMismatch } from '../../lib/geo.js';
 import { createRequest, listRequests, thread, removePosts, subId } from '../../lib/chat.js';
 import { webhook, setup, botName, linkFor, notifyNearby } from '../../lib/telegram.js';
 
 const DAY = 86_400_000;
 const lifetime = (kind) => (kind === 'road' ? ROAD_HOURS * 3_600_000 : EXPIRY_DAYS * DAY);
 const PAGE = 24;
+const ROAD_CONTACT_CAP = 30; // للطلبات العامة
 // طلب الفزعة يحتاج بلاغات أكثر حتى لا يخفي قلة طلباً لشخص عالق
 const HIDE_AFTER = { road: 5, city: 3 };
-const COLUMNS = 'id, kind, category, title, description, country, city, area, precise, contact_name, created_at, expires_at, image IS NOT NULL AS has_image';
+const COLUMNS = 'id, kind, category, title, description, country, city, area, precise, contact_name, created_at, expires_at, image IS NOT NULL AS has_image, public_contact';
 
 function publicPost(row, distance) {
     return {
@@ -29,6 +30,7 @@ function publicPost(row, distance) {
         area: row.area,
         name: row.contact_name,
         precise: Boolean(row.precise),
+        open: Boolean(row.public_contact),
         image: row.has_image ? `/api/posts/${row.id}/image` : null,
         createdAt: row.created_at,
         expiresAt: row.expires_at,
@@ -118,6 +120,10 @@ async function create(db, env, request, context) {
     if (body.website) throw new HttpError(400, 'تعذر نشر الإعلان.');
     await verifyHuman(env, request, body.turnstile);
     const post = parsePost(body);
+    // طلب الطريق لا نحجبه: من تعطل قد يكون متجولاً (التجوال يظهر اتصاله من دولته)
+    if (post.kind !== 'road' && locationMismatch(env, request, post.lat, post.lng, post.country)) {
+        throw new HttpError(403, 'موقعك لا يطابق اتصالك بالإنترنت. أوقف VPN ثم أعد تحديد موقعك.');
+    }
 
     const who = await visitorId(db, env, request);
     await rateLimit(db, `post-hour:${who}`, 10, 3600);
@@ -140,13 +146,13 @@ async function create(db, env, request, context) {
     const now = Date.now();
     await db.prepare(
         `INSERT INTO posts (id, kind, category, title, description, search, country, city, area, lat, lng, precise,
-         contact_name, phone, whatsapp, phone_call, image, image_type, token_hash, created_at, expires_at, owner_sub, owner_lang)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         contact_name, phone, whatsapp, phone_call, image, image_type, token_hash, created_at, expires_at, owner_sub, owner_lang, public_contact)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
         id, post.kind, post.category, post.title, post.description, searchable(`${post.title} ${post.description} ${post.area} ${post.city}`),
         post.country, post.city, post.area, post.lat, post.lng, Number(post.precise),
         post.contactName, post.phone, Number(post.whatsapp), Number(post.call), post.bytes, post.type,
-        await sha256(token), now, now + lifetime(post.kind), await subId(body.pushEndpoint), body.lang === 'en' ? 'en' : 'ar'
+        await sha256(token), now, now + lifetime(post.kind), await subId(body.pushEndpoint), body.lang === 'en' ? 'en' : 'ar', Number(post.open)
     ).run();
 
     // ننبه القريبين بطلبات الفزعة وطلبات الجيران (لا العروض)، بحد لكل ناشر حتى لا تتحول لإزعاج
@@ -203,7 +209,7 @@ async function route(context) {
     if (path === '/posts' && method === 'GET') return search(db, url);
     if (path === '/posts' && method === 'POST') return create(db, env, request, context);
 
-    const match = path.match(/^\/posts\/([0-9a-f-]{36})(?:\/(image|requests|telegram|report|renew|pause))?$/);
+    const match = path.match(/^\/posts\/([0-9a-f-]{36})(?:\/(image|contact|requests|telegram|report|renew|pause))?$/);
     if (match) {
         const [, id, action] = match;
         if (!action && method === 'GET') {
@@ -211,8 +217,8 @@ async function route(context) {
             if (request.headers.get('X-Manage-Token')) {
                 await rateLimit(db, `manage:${await visitorId(db, env, request)}`, 300, 3600);
                 await requireOwner(db, request, id);
-                const row = await db.prepare(`SELECT ${COLUMNS}, paused, contacts, hidden, (SELECT COUNT(*) FROM requests WHERE post_id = posts.id AND status = 'pending') AS pending FROM posts WHERE id = ?`).bind(id).first();
-                return json({ item: { ...publicPost(row), paused: Boolean(row.paused), hidden: Boolean(row.hidden), expired: row.expires_at <= Date.now(), contacts: row.contacts, pending: row.pending } });
+                const row = await db.prepare(`SELECT ${COLUMNS}, phone, paused, contacts, hidden, (SELECT COUNT(*) FROM requests WHERE post_id = posts.id AND status = 'pending') AS pending FROM posts WHERE id = ?`).bind(id).first();
+                return json({ item: { ...publicPost(row), paused: Boolean(row.paused), hidden: Boolean(row.hidden), expired: row.expires_at <= Date.now(), contacts: row.contacts, pending: row.pending, phone: row.phone } });
             }
             return json({ item: publicPost(await findPost(db, id)) });
         }
@@ -244,9 +250,24 @@ async function route(context) {
                 headers: { ...SECURITY_HEADERS, 'Content-Type': row.image_type, 'Cache-Control': 'public, max-age=3600' },
             });
         }
-        // الرقم لا يُعطى لأحد هنا: الفازع يرسل طلباً وصاحب الإعلان يقرر
+        // الإعلان العام فقط: صاحبه اختار إظهار رقمه، بحد يمنع سحب الأرقام آلياً
+        if (action === 'contact' && method === 'POST') {
+            const who = await visitorId(db, env, request);
+            await rateLimit(db, `contact:${who}`, 40, 3600);
+            const row = await findPost(db, id, 'kind, contacts, contact_name, phone, lat, lng, public_contact');
+            if (!row.public_contact) throw new HttpError(403, 'هذا الإعلان خاص: أرسل طلب تواصل.');
+            if (row.kind === 'road') {
+                await rateLimit(db, `road-contact:${who}`, 10, 3600);
+                if (row.contacts >= ROAD_CONTACT_CAP) throw new HttpError(429, 'وصل هذا الطلب للحد الأقصى من طلبات التواصل.');
+            }
+            await db.prepare('UPDATE posts SET contacts = contacts + 1 WHERE id = ?').bind(id).run();
+            return json({ name: row.contact_name, phone: row.phone, ...(row.kind === 'road' ? { lat: row.lat, lng: row.lng } : {}) });
+        }
+        // الإعلان الخاص: الفازع يرسل طلباً وصاحب الإعلان يقرر
         if (action === 'requests' && method === 'POST') {
-            return createRequest(context, await findPost(db, id, 'id, title, lat, lng, precise, owner_sub, owner_tg, owner_lang'));
+            const post = await findPost(db, id, 'id, title, lat, lng, precise, owner_sub, owner_tg, owner_lang, public_contact');
+            if (post.public_contact) throw new HttpError(409, 'هذا الإعلان عام: تواصل مباشرة.');
+            return createRequest(context, post);
         }
         if (action === 'requests' && method === 'GET') {
             await rateLimit(db, `chat:${await visitorId(db, env, request)}`, 3000, 3600);
@@ -274,7 +295,7 @@ async function route(context) {
         }
     }
 
-    const chat = path.match(/^\/requests\/([0-9a-f-]{36})(?:\/(status|messages|telegram))?$/);
+    const chat = path.match(/^\/requests\/([0-9a-f-]{36})(?:\/(status|messages|key|telegram))?$/);
     if (chat) {
         const [, id, action] = chat;
         if (action === 'telegram' && method === 'POST') {

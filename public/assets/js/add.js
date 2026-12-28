@@ -109,7 +109,7 @@ form.addEventListener('submit', async (event) => {
                 area: fields.area.value,
                 lat: gps.lat, lng: gps.lng, precise: true,
                 name: fields.name.value, phone: fields.phone.value,
-                whatsapp: true, call: true, lang,
+                whatsapp: true, call: true, lang, open: fields.mode.value === 'public',
                 acceptTerms: true, website: fields.website.value, turnstile: turnstileToken, pushEndpoint: await ownEndpoint(),
             },
         });
@@ -118,7 +118,7 @@ form.addEventListener('submit', async (event) => {
         form.hidden = true;
         $('manage-link').value = manage;
         $('view').href = `/#p=${result.id}`;
-        $('alerts-box').replaceChildren(el('p', { class: 'muted small' }, t('فعّل التنبيه ليصلك طلب التواصل:')), alertButtons({ telegram: `/posts/${result.id}/telegram`, headers: { 'X-Manage-Token': result.token } }));
+        if (fields.mode.value === 'private') $('alerts-box').replaceChildren(el('p', { class: 'muted small' }, t('فعّل التنبيه ليصلك طلب التواصل:')), alertButtons({ telegram: `/posts/${result.id}/telegram`, headers: { 'X-Manage-Token': result.token } }));
         $('done').hidden = false;
         $('done').focus();
     } catch (error) {

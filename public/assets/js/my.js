@@ -77,7 +77,7 @@ async function row(entry) {
         el('p', { class: 'muted' }, item ? placeText(item) : problem),
         item ? state : null,
         expires,
-        item ? el('a', { class: 'btn primary block', href: `/chat#post=${entry.id}` }, icon('chat'), item.pending ? t('طلبات التواصل ({n})', { n: item.pending }) : t('طلبات التواصل')) : null,
+        item && !item.open ? el('a', { class: 'btn primary block', href: `/chat#post=${entry.id}` }, icon('chat'), item.pending ? t('طلبات التواصل ({n})', { n: item.pending }) : t('طلبات التواصل')) : null,
         el('div', { class: 'row-actions' }, ...[item && !road && pause, item && renew, remove].filter(Boolean)),
     ].filter(Boolean));
     return node;

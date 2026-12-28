@@ -1,3 +1,4 @@
+import { createKeys, sharedKey, seal, unseal, safetyCode } from '../public/assets/js/crypto.js';
 // اختبارات تعمل على محاكي Cloudflare الحقيقي (wrangler + D1 محلي): npm test
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,7 +44,7 @@ before(async () => {
     const env = { ...process.env };
     for (const name of ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy']) delete env[name];
     server = spawn('npx', ['wrangler', 'pages', 'dev', 'public', '--d1', 'DB', '--compatibility-date=2025-09-01',
-        '--binding', `ADMIN_TOKEN=${ADMIN}`, '--binding', `PUSH_TEST_HOSTS=127.0.0.1:${PUSH_PORT}`,
+        '--binding', `ADMIN_TOKEN=${ADMIN}`, '--binding', `PUSH_TEST_HOSTS=127.0.0.1:${PUSH_PORT}`, '--binding', 'GEO_TEST=1',
         '--binding', 'TELEGRAM_BOT_TOKEN=123:test', '--binding', `TELEGRAM_WEBHOOK_SECRET=${SECRET}`, '--binding', `TELEGRAM_API=http://127.0.0.1:${PUSH_PORT}`,
         '--port', String(PORT), '--persist-to', dir], { stdio: 'ignore', detached: true, env });
     for (let i = 0; i < 120; i++) {
@@ -83,7 +84,8 @@ const sample = (extra = {}) => ({
     lat: 24.71361234, lng: 46.67531234, precise: true, name: 'أبو محمد', phone: nextPhone(), whatsapp: true, call: true, acceptTerms: true, ...extra,
 });
 const create = (extra, options) => call('/posts', { method: 'POST', body: sample(extra), ...options });
-const ask = (postId, extra = {}, options) => call(`/posts/${postId}/requests`, { method: 'POST', body: { name: 'خالد', gender: 'm', note: '', ...extra }, ...options });
+const newKey = () => { const e = createECDH('prime256v1'); e.generateKeys(); return e.getPublicKey('base64url'); };
+const ask = (postId, extra = {}, options) => call(`/posts/${postId}/requests`, { method: 'POST', body: { name: 'خالد', gender: 'm', note: '', key: newKey(), ...extra }, ...options });
 const searchAt = (query = '') => call(`/posts?lat=24.714&lng=46.675&radius=5${query}`);
 
 test('phone and Arabic text normalization', () => {
@@ -110,7 +112,7 @@ test('create, search by distance, hide phone until requested', async () => {
     assert.ok(item.distance < 1);
 
     // لا يوجد أي طريق يعطي الرقم لزائر
-    assert.equal((await call(`/posts/${made.data.id}/contact`, { method: 'POST' })).status, 404);
+    assert.equal((await call(`/posts/${made.data.id}/contact`, { method: 'POST' })).status, 403);
     assert.ok(!JSON.stringify((await call(`/posts/${made.data.id}`)).data).includes('5123'));
 
     const picture = await call(`/posts/${made.data.id}/image`);
@@ -269,32 +271,70 @@ test('contact requests: owner accepts one, phone and location travel only when s
     assert.ok(!JSON.stringify((await call(url, { headers: helper })).data).includes('533300001'));
 
     assert.equal((await post('status', { status: 'accepted' }, owner)).status, 200);
-    assert.equal((await post('messages', { type: 'text', text: 'أنا في الطريق' }, helper)).status, 201);
-    assert.equal((await post('messages', { type: 'text', text: 'http://bad.com' }, helper)).status, 400);
-    assert.equal((await post('messages', { type: 'html', text: 'x' }, helper)).status, 400);
-    let seen = (await call(url, { headers: helper })).data;
-    assert.equal(seen.status, 'accepted');
-    assert.ok(!JSON.stringify(seen).includes('533300001'), 'phone hidden until shared');
 
-    assert.equal((await post('messages', { type: 'phone' }, owner)).status, 201);
-    assert.equal((await post('messages', { type: 'location', lat: 25.123456, lng: 45.654321 }, owner)).status, 201);
-    assert.equal((await post('messages', { type: 'phone', phone: '0555500002' }, helper)).status, 201);
-    seen = (await call(url, { headers: helper })).data;
-    assert.deepEqual(seen.messages.map((m) => [m.mine, m.type, m.body]).slice(1), [
-        [false, 'phone', '966533300001'], [false, 'location', '25.12346,45.65432'], [true, 'phone', '966555500002'],
-    ]);
-    assert.equal((await call(`${url}?after=${seen.messages.at(-1).id}`, { headers: helper })).data.messages.length, 0);
+    // الخادم لا يقبل إلا نصاً مشفراً، ولا يملك ما يفكه
+    assert.equal((await post('messages', { type: 'text', text: 'نص صريح' }, helper)).status, 400);
+    assert.equal((await post('messages', { sealed: 'short' }, helper)).status, 400);
+    assert.equal((await post('key', { key: 'bad' }, owner)).status, 400);
+    assert.equal((await post('key', { key: newKey() }, {})).status, 403);
+    const ownerKeys = await createKeys();
+    const helperKeys = await createKeys();
+    assert.equal((await post('key', { key: ownerKeys.publicKey }, owner)).status, 200);
+    assert.equal((await post('key', { key: helperKeys.publicKey }, helper)).status, 200);
+    const ownerView = (await call(url, { headers: owner })).data;
+    assert.equal(ownerView.peerKey, helperKeys.publicKey);
+
+    const forHelper = await sharedKey(helperKeys.privateKey, ownerKeys.publicKey);
+    const forOwner = await sharedKey(ownerKeys.privateKey, helperKeys.publicKey);
+    const context = `${first.data.id}|helper`;
+    const sealed = await seal(forHelper, { type: 'text', value: 'أنا في الطريق' }, context);
+    assert.equal((await post('messages', { sealed }, helper)).status, 201);
+    const seen = (await call(url, { headers: owner })).data;
+    assert.equal(seen.messages.length, 1);
+    assert.ok(!JSON.stringify(seen).includes('الطريق"'));
+    assert.deepEqual(await unseal(forOwner, seen.messages[0].body, context), { type: 'text', value: 'أنا في الطريق' });
+    assert.equal(await unseal(forOwner, seen.messages[0].body, `${second.id}|helper`), null, 'bound to its chat');
+    assert.equal(await unseal(forOwner, seen.messages[0].body, `${first.data.id}|owner`), null, 'bound to its sender');
+    assert.equal(await safetyCode(ownerKeys.publicKey, helperKeys.publicKey), await safetyCode(helperKeys.publicKey, ownerKeys.publicKey));
+    assert.equal((await call(url, { headers: helper })).data.peerRead, seen.messages[0].id, 'read receipt');
 
     // قبول آخر ينهي الأول
     assert.equal((await call(`/requests/${second.id}/status`, { method: 'POST', body: { status: 'accepted' }, headers: owner })).status, 200);
     assert.equal((await call(url, { headers: helper })).data.status, 'declined');
-    assert.equal((await post('messages', { type: 'text', text: 'ألو' }, helper)).status, 403);
+    assert.equal((await post('messages', { sealed: 'A'.repeat(60) }, helper)).status, 403);
 
     // سحب الطلب، ثم حذف الإعلان يمحو المحادثات
     assert.equal((await call(url, { method: 'DELETE', headers: helper })).status, 200);
     assert.equal((await call(url, { headers: owner })).status, 404);
     assert.equal((await call(`/posts/${made.id}`, { method: 'DELETE', headers: owner })).status, 200);
     assert.equal((await call(`/requests/${second.id}`, { headers: { 'X-Chat-Token': second.token } })).status, 404);
+});
+
+test('public posts give the number with limits; private posts never do', async () => {
+    const open = (await create({ open: true, phone: '0544400001', title: 'خيمة عامة' })).data;
+    assert.equal((await call(`/posts/${open.id}`)).data.item.open, true);
+    const contact = await call(`/posts/${open.id}/contact`, { method: 'POST' });
+    assert.deepEqual(contact.data, { name: 'أبو محمد', phone: '966544400001' });
+    assert.equal((await ask(open.id)).status, 409);
+
+    const help = (await call('/posts', { method: 'POST', body: road({ open: true }) })).data;
+    assert.equal((await call(`/posts/${help.id}/contact`, { method: 'POST' })).data.lat, 25.12346);
+    const statuses = [];
+    for (let i = 0; i < 41; i++) statuses.push((await call(`/posts/${open.id}/contact`, { method: 'POST', from: '10.2.2.2' })).status);
+    assert.equal(statuses.filter((v) => v === 200).length, 40);
+    assert.equal(statuses.at(-1), 429);
+
+    const closed = (await create({ title: 'خيمة خاصة' })).data;
+    assert.equal((await call(`/posts/${closed.id}/contact`, { method: 'POST' })).status, 403);
+});
+
+test('a location far from the internet connection is refused, except on roadside requests', async () => {
+    const headers = { 'X-Test-Geo': '52.5,13.4,DE' };
+    const post = (body) => call('/posts', { method: 'POST', body, headers });
+    const city = { kind: 'lend', title: 'مثقاب', category: 'tools', country: 'SA', lat: 24.7, lng: 46.7, precise: true, name: 'سعد', phone: nextPhone(), whatsapp: true, call: true, acceptTerms: true };
+    assert.equal((await post(city)).status, 403);
+    assert.equal((await post(road())).status, 201);
+    assert.equal((await call('/posts', { method: 'POST', body: city, headers: { 'X-Test-Geo': '21.5,39.2,SA' } })).status, 201);
 });
 
 test('a contact request and messages notify the other device', async () => {

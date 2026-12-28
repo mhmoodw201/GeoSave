@@ -42,12 +42,16 @@
             <fieldset><legend>2. وش المشكلة؟</legend><div id="problems" class="choices"></div></fieldset>
             <label><span>تفاصيل تساعد من يصلك <span class="muted small">(اختياري)</span></span><textarea name="description" rows="2" maxlength="600" autocomplete="off" placeholder="نوع السيارة ولونها، الاتجاه، أقرب علامة…"></textarea></label>
             <fieldset><legend>3. تواصلك</legend>
+                <div class="choices modes">
+                    <label class="choice"><input type="radio" name="mode" value="private" checked><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#lock"/></svg><span>خاص</span><small>تقبل من يتواصل معك</small></label>
+                    <label class="choice"><input type="radio" name="mode" value="public"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#phone"/></svg><span>عام</span><small>أسرع: رقمك وموقعك لمن يطلب</small></label>
+                </div>
                 <label>اسمك أو كنيتك<input name="name" required minlength="2" maxlength="40" autocomplete="nickname"></label>
                 <label>رقم الجوال<span class="phone" dir="ltr"><span id="dial"></span><input type="tel" name="phone" required maxlength="20" inputmode="tel" autocomplete="tel-national"></span></label>
             </fieldset>
             <label class="trap" aria-hidden="true">اترك هذا الحقل فارغاً<input name="website" tabindex="-1" autocomplete="off"></label>
             <div id="turnstile"></div>
-            <label class="check"><input type="checkbox" name="acceptTerms"><span data-only="ar">أعلم أن طلبي يظهر للقريبين 6 ساعات أو حتى أوقفه، وأن <strong>رقمي وموقعي الدقيق</strong> لا يراهما إلا من أشاركهما معه، وأوافق على <a href="/terms" target="_blank" rel="noopener">الشروط</a>.</span><span data-only="en">I understand that my request is visible to people nearby for 6 hours or until I stop it, that <strong>my number and exact location</strong> are seen only by the person I share them with, and I accept the <a href="/terms" target="_blank" rel="noopener">terms</a>.</span></label>
+            <label class="check"><input type="checkbox" name="acceptTerms"><span data-only="ar">أعلم أن طلبي يظهر للقريبين 6 ساعات أو حتى أوقفه، وأن <strong>رقمي وموقعي الدقيق</strong> لا يراهما في الطلب الخاص إلا من أشاركهما معه، ويراهما في العام كل من يطلب التواصل، وأوافق على <a href="/terms" target="_blank" rel="noopener">الشروط</a>.</span><span data-only="en">I understand that my request is visible to people nearby for 6 hours or until I stop it, that <strong>my number and exact location</strong> are seen only by the person I share them with on a private request, or by anyone who asks on a public one, and I accept the <a href="/terms" target="_blank" rel="noopener">terms</a>.</span></label>
             <button type="submit" class="btn danger block">أطلب الفزعة</button>
         </form>
         <section id="done" class="panel" hidden tabindex="-1">

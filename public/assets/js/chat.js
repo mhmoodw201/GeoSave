@@ -1,17 +1,24 @@
-// طلبات التواصل (لصاحب الإعلان) والمحادثة (للطرفين). الرقم والموقع لا يظهران إلا بزر المشاركة.
-import { $, api, el, icon, toast, dialog, copy, store, position, mapsLink, confirmAction, myPosts, myAsks, genderText, titleText, since, t } from './ui.js';
+// طلبات التواصل (لصاحب الإعلان) والمحادثة المشفرة (للطرفين). الرقم والموقع لا يظهران إلا بزر المشاركة.
+import { $, api, el, icon, toast, dialog, copy, store, position, mapsLink, confirmAction, myPosts, myAsks, genderText, titleText, since, t, isEnglish } from './ui.js';
 import './tips.js';
 import { alertButtons, pushHeader, refreshPush } from './push.js';
+import { createKeys, saveKeys, loadKeys, sharedKey, seal, unseal, safetyCode } from './crypto.js';
 
 const root = $('chat');
 let timer;
 let generation = 0;
+
+const clock = new Intl.DateTimeFormat(isEnglish ? 'en' : 'ar-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
+const day = new Intl.DateTimeFormat(isEnglish ? 'en-GB' : 'ar-u-nu-latn-ca-gregory', { day: 'numeric', month: 'long' });
+const dayLabel = (time) => (new Date(time).toDateString() === new Date().toDateString() ? t('اليوم') : day.format(time));
+const hasLink = (text) => /(https?:\/\/|www\.|\b(t|wa)\.me\b|\b[a-z0-9-]{2,}\.(com|net|org|info|io|me|co|xyz|link|shop|site|online|top|ly|app)\b)/i.test(text);
 
 function note(text, action) {
     return el('div', { class: 'empty' }, el('p', {}, t(text)), action);
 }
 
 const home = () => el('a', { class: 'btn primary', href: '/' }, t('العودة للرئيسية'));
+const avatar = (name) => el('span', { class: 'avatar', 'aria-hidden': 'true' }, [...(name || '?').trim()][0] || '?');
 
 const about = (peer) => [
     peer.gender && genderText(peer.gender),
@@ -45,10 +52,11 @@ async function requestsView(postId) {
         if (state === shown) return;
         shown = state;
         title.textContent = titleText(data.post);
-        list.replaceChildren(...(data.items.length ? data.items.map(row) : [note('لم يصلك طلب بعد. ستظهر الطلبات هنا.')]));
+        const busy = data.items.some((i) => i.status === 'accepted');
+        list.replaceChildren(...(data.items.length ? data.items.map((item) => row(item, busy)) : [note('لم يصلك طلب بعد. ستظهر الطلبات هنا.')]));
     }
 
-    function row(item) {
+    function row(item, busy) {
         const act = (status, label, style, question) => {
             const button = el('button', { type: 'button', class: `btn small ${style}` }, t(label));
             button.addEventListener('click', async () => {
@@ -66,12 +74,12 @@ async function requestsView(postId) {
             return button;
         };
         const actions = item.status === 'accepted'
-            ? [el('a', { class: 'btn primary small', href: `#r=${item.id}&post=${postId}` }, icon('chat'), t('فتح المحادثة')), act('declined', 'إنهاء', '', 'إنهاء المحادثة مع هذا الشخص؟')]
-            : [act('accepted', 'قبول', 'primary'), item.status === 'pending' ? act('declined', 'رفض', '') : null];
+            ? [el('a', { class: 'btn primary small', href: `#r=${item.id}&post=${postId}` }, icon('chat'), t('فتح المحادثة')), act('declined', 'إلغاء القبول', '', 'إلغاء قبول هذا الشخص؟ تتوقف المحادثة معه.')]
+            : [act('accepted', busy ? 'استبدال به' : 'قبول', 'primary', busy ? 'سيُلغى قبول الشخص الحالي ويحل هذا مكانه.' : ''), item.status === 'pending' ? act('declined', 'رفض', '') : null];
         return el('article', { class: `panel request ${item.status}` },
-            el('div', { class: 'who' },
+            el('div', { class: 'who' }, avatar(item.name), el('div', {},
                 el('strong', { dir: 'auto' }, item.name),
-                el('span', { class: 'muted small' }, [about(item), since(item.createdAt)].filter(Boolean).join(' · '))),
+                el('span', { class: 'muted small' }, [about(item), since(item.createdAt)].filter(Boolean).join(' · ')))),
             item.note && el('p', { dir: 'auto' }, item.note),
             item.status === 'declined' ? el('p', { class: 'muted small' }, t('مرفوض')) : null,
             el('div', { class: 'row-actions' }, ...actions.filter(Boolean)));
@@ -86,23 +94,27 @@ async function requestsView(postId) {
 }
 
 // ---- المحادثة ----
-function bubble(message) {
-    let content;
-    if (message.type === 'location') {
-        const [lat, lng] = message.body.split(',').map(Number);
-        content = [el('a', { class: 'btn small', href: mapsLink({ lat, lng }), target: '_blank', rel: 'noopener noreferrer' }, icon('pin'), t('الموقع على الخريطة'))];
-    } else if (message.type === 'phone') {
-        content = [
-            el('strong', { dir: 'ltr' }, `+${message.body}`),
-            el('div', { class: 'row-actions' },
-                el('a', { class: 'btn whatsapp small', href: `https://wa.me/${message.body}`, target: '_blank', rel: 'noopener noreferrer' }, icon('chat'), t('واتساب')),
-                el('a', { class: 'btn primary small', href: `tel:+${message.body}` }, icon('phone'), t('اتصال')),
-                el('button', { type: 'button', class: 'btn small', onclick: () => copy(`+${message.body}`) }, t('نسخ'))),
+/** محتوى الرسالة بعد فك التشفير. نتحقق منه هنا لأن الخادم لا يراه */
+function content(message) {
+    if (message?.type === 'location') {
+        const [lat, lng] = String(message.value).split(',').map(Number);
+        if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+            return [el('a', { class: 'place-card', href: mapsLink({ lat, lng }), target: '_blank', rel: 'noopener noreferrer' }, icon('pin'), el('span', {}, t('الموقع على الخريطة')))];
+        }
+    } else if (message?.type === 'phone' && /^\d{8,15}$/.test(String(message.value))) {
+        const number = String(message.value);
+        return [
+            el('strong', { class: 'phone-number', dir: 'ltr' }, `+${number}`),
+            el('div', { class: 'phone-actions' },
+                el('a', { href: `https://wa.me/${number}`, target: '_blank', rel: 'noopener noreferrer' }, icon('chat'), t('واتساب')),
+                el('a', { href: `tel:+${number}` }, icon('phone'), t('اتصال')),
+                el('button', { type: 'button', onclick: () => copy(`+${number}`) }, icon('copy'), t('نسخ'))),
         ];
-    } else {
-        content = [el('p', { dir: 'auto' }, message.body)];
+    } else if (message?.type === 'text' && typeof message.value === 'string') {
+        // نص فقط: لا روابط قابلة للضغط
+        return [el('p', { dir: 'auto' }, message.value.slice(0, 500))];
     }
-    return el('div', { class: `bubble ${message.mine ? 'mine' : ''}` }, ...content);
+    return [el('p', { class: 'muted' }, t('رسالة لا يمكن فتحها على هذا الجهاز.'))];
 }
 
 async function threadView(id, postId) {
@@ -110,53 +122,124 @@ async function threadView(id, postId) {
     const post = postId && myPosts.all().find((p) => p.id === postId);
     if (!ask && !post) return root.replaceChildren(note('هذه المحادثة غير متاحة على هذا الجهاز.', home()));
     const headers = post ? { 'X-Manage-Token': post.token } : { 'X-Chat-Token': ask.token };
-    let last = 0;
-    let state = '';
-    let country = 'SA';
+    if (!window.crypto?.subtle) return root.replaceChildren(note('متصفحك لا يدعم التشفير. حدّث المتصفح.', home()));
 
-    const head = el('div', { class: 'thread-head' });
-    const status = el('p', { class: 'muted' });
-    const messages = el('div', { class: 'messages', 'aria-live': 'polite' });
-    const input = el('input', { name: 'text', maxlength: 500, autocomplete: 'off', placeholder: t('اكتب رسالة…'), 'aria-label': t('اكتب رسالة…') });
-    const form = el('form', { class: 'send' }, input, el('button', { type: 'submit', class: 'btn primary', 'aria-label': t('إرسال') }, icon('send')));
-    const shareLocation = el('button', { type: 'button', class: 'btn small', id: 'share-my-location' }, icon('pin'), t('مشاركة موقعي'));
-    const sharePhone = el('button', { type: 'button', class: 'btn small', id: 'share-my-phone' }, icon('phone'), t('مشاركة رقمي'));
-    const composer = el('div', { class: 'composer', hidden: true }, el('div', { class: 'row-actions' }, shareLocation, sharePhone), form);
-    const extra = el('div', { class: 'thread-extra' });
-
-    async function send(body) {
-        await api(`/requests/${id}/messages`, { method: 'POST', body, headers });
-        await load();
+    let keys = await loadKeys(id);
+    if (!keys) {
+        keys = await createKeys();
+        await saveKeys(id, keys);
     }
+    let peerKey = '';
+    let cipher = null;
+    let data = null;
+    let last = 0;
+    let shownState = '';
+    let lastDay = '';
+
+    const who = el('div', { class: 'wa-who' });
+    const back = el('a', { class: 'wa-icon back', href: post ? `#post=${postId}` : '/', 'aria-label': t('رجوع') }, icon('back'));
+    const menuButton = el('button', { type: 'button', class: 'wa-icon', id: 'chat-menu', 'aria-label': t('خيارات المحادثة') }, icon('dots'));
+    const messages = el('div', { class: 'wa-messages', 'aria-live': 'polite' },
+        el('p', { class: 'wa-note' }, icon('lock'), t('الرسائل مشفرة طرفاً لطرف. لا يستطيع أحد غيركما قراءتها.')));
+    const status = el('p', { class: 'wa-note status', hidden: true });
+    const input = el('textarea', { name: 'text', rows: 1, maxlength: 500, placeholder: t('اكتب رسالة…'), 'aria-label': t('اكتب رسالة…'), dir: 'auto' });
+    const sendButton = el('button', { type: 'submit', class: 'wa-send', 'aria-label': t('إرسال') }, icon('send'));
+    const attach = el('button', { type: 'button', class: 'wa-icon', id: 'attach', 'aria-label': t('مشاركة'), 'aria-expanded': 'false' }, icon('plus'));
+    const shareLocation = el('button', { type: 'button', id: 'share-my-location' }, el('span', { class: 'bg-location' }, icon('pin')), t('مشاركة موقعي'));
+    const sharePhone = el('button', { type: 'button', id: 'share-my-phone' }, el('span', { class: 'bg-phone' }, icon('phone')), t('مشاركة رقمي'));
+    const tray = el('div', { class: 'wa-tray', hidden: true }, shareLocation, sharePhone);
+    const form = el('form', { class: 'wa-composer', hidden: true }, attach, input, sendButton);
+
+    const showTray = (show) => {
+        tray.hidden = !show;
+        attach.setAttribute('aria-expanded', String(show));
+    };
+
     let loading = Promise.resolve();
     // طلب واحد في المرة حتى لا تتكرر الرسائل
     const load = () => (loading = loading.catch(() => {}).then(fetchThread));
 
+    async function send(message) {
+        if (!cipher) throw new Error(t('لم يفتح الطرف الآخر المحادثة بعد. انتظر قليلاً.'));
+        const sealed = await seal(cipher, message, `${id}|${data.role}`);
+        await api(`/requests/${id}/messages`, { method: 'POST', body: { sealed }, headers });
+        await load();
+    }
+
     async function fetchThread() {
-        const data = await api(`/requests/${id}?after=${last}`, { headers: { ...headers, ...(await pushHeader()) } });
-        country = data.post.country;
-        const fresh = data.messages.filter((m) => m.id > last);
-        if (fresh.length) {
-            last = fresh.at(-1).id;
-            messages.append(...fresh.map(bubble));
-            messages.lastElementChild.scrollIntoView({ block: 'nearest' });
+        data = await api(`/requests/${id}?after=${last}`, { headers: { ...headers, ...(await pushHeader()) } });
+        if (data.myKey !== keys.publicKey) await api(`/requests/${id}/key`, { method: 'POST', body: { key: keys.publicKey }, headers });
+        if (data.peerKey && data.peerKey !== peerKey) {
+            if (peerKey) messages.append(el('p', { class: 'wa-note' }, t('تغيّر مفتاح الطرف الآخر. قارنا رمز الأمان قبل مشاركة أي شيء.')));
+            peerKey = data.peerKey;
+            cipher = await sharedKey(keys.privateKey, peerKey);
         }
-        const next = `${data.role}|${data.status}|${data.peer.name}`;
-        if (next === state) return;
-        state = next;
-        head.replaceChildren(
-            el('a', { class: 'muted small', href: data.role === 'owner' ? `#post=${data.post.id}` : '/' }, t(data.role === 'owner' ? 'كل الطلبات' : 'العودة للرئيسية')),
+        const nearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 120;
+        let added = false;
+        for (const message of data.messages) {
+            if (message.id <= last) continue;
+            // رسائل وصلت قبل مفتاح الطرف الآخر تُعاد لاحقاً
+            if (!cipher) break;
+            const sender = message.mine ? data.role : data.role === 'owner' ? 'helper' : 'owner';
+            const plain = await unseal(cipher, message.body, `${id}|${sender}`);
+            const label = dayLabel(message.createdAt);
+            if (label !== lastDay) {
+                lastDay = label;
+                messages.append(el('p', { class: 'wa-day' }, label));
+            }
+            const tail = messages.lastElementChild?.classList.contains(message.mine ? 'mine' : 'theirs') ? '' : ' tail';
+            messages.append(el('div', { class: `bubble ${message.mine ? 'mine' : 'theirs'}${tail}`, 'data-id': message.id },
+                ...content(plain),
+                el('span', { class: 'meta' }, clock.format(message.createdAt), message.mine ? el('span', { class: 'tick' }, icon('check')) : null)));
+            last = message.id;
+            added = true;
+        }
+        // علامتان عندما تصل الرسالة للطرف الآخر
+        for (const bubble of messages.querySelectorAll('.bubble.mine:not(.read)')) {
+            if (Number(bubble.dataset.id) > data.peerRead) continue;
+            bubble.classList.add('read');
+            bubble.querySelector('.tick').replaceChildren(icon('checks'));
+        }
+        if (added && (nearBottom || data.messages.at(-1).mine)) messages.scrollTop = messages.scrollHeight;
+        render();
+    }
+
+    function render() {
+        const state = `${data.role}|${data.status}|${data.peer.name}`;
+        if (state === shownState) return;
+        shownState = state;
+        who.replaceChildren(avatar(data.peer.name), el('div', {},
             el('h1', { dir: 'auto' }, data.peer.name),
-            el('p', { class: 'muted small', dir: 'auto' }, [titleText(data.post), about(data.peer)].filter(Boolean).join(' · ')));
+            el('p', { dir: 'auto' }, [about(data.peer), titleText(data.post)].filter(Boolean).join(' · '))));
         const accepted = data.status === 'accepted';
-        composer.hidden = !accepted;
+        form.hidden = !accepted;
+        if (!accepted) showTray(false);
         status.hidden = accepted;
         status.textContent = data.status === 'pending'
             ? t(data.role === 'helper' ? 'أرسلنا طلبك. تبدأ المحادثة بعد قبوله.' : 'لم تقبل هذا الطلب بعد.')
-            : t(data.role === 'helper' ? 'لم يُقبل طلبك.' : 'أنهيت هذه المحادثة.');
-        if (data.role === 'helper') {
-            const cancel = el('button', { type: 'button', class: 'btn ghost small' }, t('سحب طلبي'));
-            cancel.addEventListener('click', async () => {
+            : t(data.role === 'helper' ? 'لم يُقبل طلبك.' : 'ألغيت قبول هذا الشخص.');
+    }
+
+    async function setStatus(value, question, label) {
+        if (question && !(await confirmAction(t(question), t(label)))) return;
+        try {
+            await api(`/requests/${id}/status`, { method: 'POST', body: { status: value }, headers });
+            await load();
+        } catch (error) {
+            toast(error.message);
+        }
+    }
+
+    menuButton.addEventListener('click', async () => {
+        if (!data) return;
+        let box;
+        const item = (name, label, action) => el('button', { type: 'button', class: 'menu-item', onclick: () => { box.close(); action(); } }, icon(name), t(label));
+        const owner = data.role === 'owner';
+        const items = [
+            owner && item('user', 'اختيار شخص آخر', () => { location.hash = `post=${postId}`; }),
+            owner && data.status === 'accepted' && item('x', 'إلغاء القبول', () => setStatus('declined', 'إلغاء قبول هذا الشخص؟ تتوقف المحادثة معه.', 'إلغاء القبول')),
+            owner && data.status !== 'accepted' && item('check', 'قبول', () => setStatus('accepted')),
+            !owner && item('x', 'سحب طلبي', async () => {
                 if (!(await confirmAction(t('تسحب طلبك وتُحذف المحادثة؟'), t('سحب طلبي')))) return;
                 try {
                     await api(`/requests/${id}`, { method: 'DELETE', headers });
@@ -165,47 +248,75 @@ async function threadView(id, postId) {
                 } catch (error) {
                     toast(error.message);
                 }
-            });
-            extra.replaceChildren(alertButtons({ telegram: `/requests/${id}/telegram`, headers }), cancel);
-        } else {
-            extra.replaceChildren(alertButtons({ telegram: `/posts/${postId}/telegram`, headers }));
-        }
-    }
+            }),
+            peerKey && item('lock', 'رمز الأمان', async () => {
+                const code = await safetyCode(keys.publicKey, peerKey);
+                dialog(t('رمز الأمان'), el('div', { class: 'body' }, el('h2', {}, t('رمز الأمان')), el('p', { class: 'code', dir: 'ltr' }, code), el('p', { class: 'muted small' }, t('إن تطابق الرمز عند الطرفين فالمحادثة لم يتدخل فيها أحد. قارناه باتصال أو وجهاً لوجه.'))));
+            }),
+        ].filter(Boolean);
+        box = dialog(t('خيارات المحادثة'), el('div', { class: 'body menu' }, el('h2', {}, data.peer.name), ...items,
+            alertButtons({ telegram: owner ? `/posts/${postId}/telegram` : `/requests/${id}/telegram`, headers })));
+    });
 
+    const grow = () => {
+        input.rows = Math.min(4, input.value.split('\n').length + Math.floor(input.value.length / 34));
+    };
+    input.addEventListener('input', grow);
+    input.addEventListener('focus', () => showTray(false));
+    input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+            event.preventDefault();
+            form.requestSubmit();
+        }
+    });
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const text = input.value.trim();
         if (!text) return;
+        if (hasLink(text)) return toast(t('لا يُسمح بالروابط داخل المحادثة.'));
         input.value = '';
+        grow();
+        sendButton.disabled = true;
         try {
-            await send({ type: 'text', text });
+            await send({ type: 'text', value: text });
         } catch (error) {
             input.value = text;
+            grow();
             toast(error.message);
         }
+        sendButton.disabled = false;
     });
+    attach.addEventListener('click', () => showTray(tray.hidden));
     shareLocation.addEventListener('click', async () => {
-        shareLocation.disabled = true;
+        showTray(false);
         try {
             const point = await position();
-            await send({ type: 'location', lat: point.lat, lng: point.lng });
+            await send({ type: 'location', value: `${point.lat.toFixed(5)},${point.lng.toFixed(5)}` });
         } catch (error) {
             toast(error.message);
         }
-        shareLocation.disabled = false;
     });
     sharePhone.addEventListener('click', async () => {
+        showTray(false);
         if (post) {
             if (!(await confirmAction(t('سيرى الطرف الآخر رقم جوالك. تشاركه؟'), t('مشاركة رقمي')))) return;
-            return send({ type: 'phone' }).catch((error) => toast(error.message));
+            try {
+                const { item } = await api(`/posts/${postId}`, { headers });
+                await send({ type: 'phone', value: item.phone });
+            } catch (error) {
+                toast(error.message);
+            }
+            return;
         }
         const number = el('input', { type: 'tel', dir: 'ltr', inputmode: 'tel', autocomplete: 'tel', maxlength: 20, value: store.get('fazaa:me', {}).phone || '', 'aria-label': t('رقم الجوال') });
         const ok = el('button', { type: 'button', class: 'btn primary block' }, t('مشاركة رقمي'));
-        const box = dialog(t('مشاركة رقمي'), el('div', { class: 'body' }, el('h2', {}, t('رقم الجوال')), number, ok));
+        const box = dialog(t('مشاركة رقمي'), el('div', { class: 'body' }, el('h2', {}, t('رقم الجوال')), el('p', { class: 'muted small' }, t('اكتبه مع مفتاح الدولة، مثل +9665…')), number, ok));
         ok.addEventListener('click', async () => {
+            const digits = number.value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g, '').replace(/^(\+|00)/, '');
+            if (!/^[1-9]\d{7,14}$/.test(digits)) return toast(t('اكتبه مع مفتاح الدولة، مثل +9665…'));
             ok.disabled = true;
             try {
-                await send({ type: 'phone', phone: number.value });
+                await send({ type: 'phone', value: digits });
                 store.set('fazaa:me', { ...store.get('fazaa:me', {}), phone: number.value.trim() });
                 box.close();
             } catch (error) {
@@ -215,19 +326,24 @@ async function threadView(id, postId) {
         });
     });
 
-    root.replaceChildren(head, status, messages, composer, extra);
+    document.body.classList.add('in-chat');
+    root.replaceChildren(el('div', { class: 'wa' },
+        el('header', { class: 'wa-head' }, back, who, menuButton),
+        messages, status, tray, form));
     try {
         await load();
     } catch (error) {
+        document.body.classList.remove('in-chat');
         if (error.status === 404 && ask) myAsks.remove(id);
         return root.replaceChildren(note(error.message, home()));
     }
-    poll(load, 4000);
+    poll(load, 3000);
 }
 
 function route() {
     clearTimeout(timer);
     generation += 1;
+    document.body.classList.remove('in-chat');
     const params = new URLSearchParams(location.hash.slice(1));
     const id = /^[0-9a-f-]{36}$/;
     if (id.test(params.get('r') || '')) threadView(params.get('r'), params.get('post'));

@@ -47,12 +47,16 @@
                 <label><span>الحي <span class="muted small">(اختياري)</span></span><input name="area" id="area" maxlength="60" autocomplete="address-level3" placeholder="مثال: حي النرجس…"></label>
             </fieldset>
             <fieldset><legend>التواصل</legend>
+                <div class="choices modes">
+                    <label class="choice"><input type="radio" name="mode" value="private" checked><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#lock"/></svg><span>خاص</span><small>تقبل من يتواصل معك</small></label>
+                    <label class="choice"><input type="radio" name="mode" value="public"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#phone"/></svg><span>عام</span><small>رقمك يظهر لمن يطلبه</small></label>
+                </div>
                 <label>اسمك أو كنيتك<input name="name" id="name" required minlength="2" maxlength="40" autocomplete="nickname"></label>
                 <label>رقم الجوال<span class="phone" dir="ltr"><span id="dial"></span><input type="tel" name="phone" id="phone" required maxlength="20" inputmode="tel" autocomplete="tel-national"></span></label>
             </fieldset>
             <label class="trap" aria-hidden="true">اترك هذا الحقل فارغاً<input name="website" tabindex="-1" autocomplete="off"></label>
             <div id="turnstile"></div>
-            <label class="check"><input type="checkbox" name="acceptTerms" id="accept"><span data-only="ar">أوافق على <a href="/terms" target="_blank" rel="noopener">الشروط</a>، وأعلم أن رقمي لا يظهر لأحد إلا إذا شاركته بنفسي، وأن المنصة غير مسؤولة عن أي ضياع أو تلف.</span><span data-only="en">I accept the <a href="/terms" target="_blank" rel="noopener">terms</a>. I understand that my number is not shown to anyone unless I share it myself, and that the platform is not liable for any loss or damage.</span></label>
+            <label class="check"><input type="checkbox" name="acceptTerms" id="accept"><span data-only="ar">أوافق على <a href="/terms" target="_blank" rel="noopener">الشروط</a>، وأعلم أن رقمي لا يظهر لأحد في الإعلان الخاص إلا إذا شاركته بنفسي، وأن المنصة غير مسؤولة عن أي ضياع أو تلف.</span><span data-only="en">I accept the <a href="/terms" target="_blank" rel="noopener">terms</a>. I understand that on a private post my number is not shown to anyone unless I share it myself, and that the platform is not liable for any loss or damage.</span></label>
             <button type="submit" class="btn primary block">نشر</button>
         </form>
         <section id="done" class="panel" hidden tabindex="-1">
